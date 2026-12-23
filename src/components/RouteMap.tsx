@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { RouteData, PaceStrategy } from '../types/pace';
+import { CARTO_KEY_QUERY } from '../utils/basemap';
 
 interface HoverPoint {
   lat: number;
@@ -14,11 +15,6 @@ interface RouteMapProps {
   hoverPoint?: HoverPoint | null;
   mapTileLayer?: string;
 }
-
-// CARTO exige API key en sus basemaps: sin ella devuelve teselas "API KEY REQUIRED".
-const CARTO_KEY_QUERY = import.meta.env.VITE_CARTO_API_KEY
-  ? `?key=${import.meta.env.VITE_CARTO_API_KEY}`
-  : '';
 
 export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light' }: RouteMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
