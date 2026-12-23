@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Plus, Clock, Calendar, Trash2, Play } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import { supabase } from '../supabase/client';
-import { Card } from './ui/card';
 import { Button } from './ui/button';
-import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import {
@@ -18,19 +16,14 @@ import {
   AlertDialogTrigger,
 } from './ui/alert-dialog';
 import { SavedStrategy } from '../types/strategy';
+import { PopularRace, isInCanaries, isInRaceWindow, isPastRace, shortDistance, shortLocation } from '../types/race';
+import { useViewport } from '../hooks/useViewport';
+import { useRaceLocations } from '../hooks/useRaceLocations';
 import { Logo } from './Logo';
+import { LocatedRace, RaceMap, RaceSelection } from './RaceMap';
+import './home.css';
 
-export interface PopularRace {
-  id: number | string;
-  name: string;
-  distance: string;
-  location: string;
-  date: string;
-  event_date?: string | null;
-  elevation?: string | number | null;
-  surface?: string | null;
-  gpx_storage_path?: string | null;
-}
+export type { PopularRace };
 
 interface HomePageProps {
   onCreateNew: () => void;
@@ -59,6 +52,11 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
   const [filterDistance, setFilterDistance] = useState<string>('all');
   const [filterSurface, setFilterSurface] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selection, setSelection] = useState<RaceSelection | null>(null);
+  const [hoveredId, setHoveredId] = useState<PopularRace['id'] | null>(null);
+  const [mobileTab, setMobileTab] = useState<'races' | 'strategies'>('races');
+  const { width, isMobile } = useViewport();
+  const raceListRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     const loadRaces = async () => {
@@ -82,7 +80,7 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
 
       if (data && data.length > 0) {
         setPopularRaces(
-          data.map((race) => ({
+          data.filter((race) => isInRaceWindow(race.event_date)).map((race) => ({
             ...race,
             name: race.name || 'Sin nombre',
             distance: race.distance_km || 'Sin distancia',
@@ -101,7 +99,7 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
   }, []);
 
   // Filtrar y ordenar carreras
-  const filteredAndSortedRaces = popularRaces
+  const filteredAndSortedRaces = useMemo(() => popularRaces
     .filter(race => {
       // Filtro por búsqueda de texto
       if (searchQuery.trim()) {
@@ -124,235 +122,261 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
     })
     .sort((a, b) => {
       if (sortBy === 'date') {
-        // Ordenar por fecha próxima usando event_date original
-        if (!a.event_date) return 1;
-        if (!b.event_date) return -1;
-        const dateA = new Date(a.event_date);
-        const dateB = new Date(b.event_date);
-        return dateA.getTime() - dateB.getTime();
+        // Próximas primero (la más cercana arriba), luego sin fecha y al final las
+        // celebradas, de la más reciente a la más antigua
+        const group = (race: PopularRace) => (!race.event_date ? 1 : isPastRace(race) ? 2 : 0);
+        const byGroup = group(a) - group(b);
+        if (byGroup !== 0 || !a.event_date || !b.event_date) return byGroup;
+        const byDate = a.event_date.localeCompare(b.event_date);
+        return group(a) === 2 ? -byDate : byDate;
       } else {
         // Ordenar por menor desnivel
-        const elevA = typeof a.elevation === 'string' ? parseInt(a.elevation.replace(/\D/g, '')) || 0 : (a.elevation || 0);
-        const elevB = typeof b.elevation === 'string' ? parseInt(b.elevation.replace(/\D/g, '')) || 0 : (b.elevation || 0);
-        return elevA - elevB;
+        // Las que no tienen el desnivel publicado van al final
+        const elevationOf = (race: PopularRace) =>
+          race.elevation ? parseInt(String(race.elevation).replace(/\D/g, ''), 10) : Infinity;
+        const elevA = elevationOf(a);
+        const elevB = elevationOf(b);
+        return elevA === elevB ? 0 : elevA - elevB;
       }
-    });
+    }), [popularRaces, searchQuery, filterDistance, filterSurface, sortBy]);
+
+  const locations = useRaceLocations(popularRaces);
+  const locatedRaces = useMemo(
+    () => filteredAndSortedRaces.flatMap<LocatedRace>((race) => {
+      const point = race.gpx_storage_path ? locations[race.gpx_storage_path] : undefined;
+      return point ? [{ ...race, point }] : [];
+    }),
+    [filteredAndSortedRaces, locations]
+  );
+  const hasCanaryRaces = locatedRaces.some((race) => isInCanaries(race.point));
+
+  const hasFilters = searchQuery.trim() !== '' || filterDistance !== 'all' || filterSurface !== 'all';
+  const clearFilters = () => {
+    setSearchQuery('');
+    setFilterDistance('all');
+    setFilterSurface('all');
+  };
+
+  // Al elegir un pin, su fila se coloca a la vista
+  useEffect(() => {
+    if (!selection?.fromMap) return;
+    raceListRef.current
+      ?.querySelector(`[data-race-id="${CSS.escape(String(selection.ids[0]))}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [selection, mobileTab]);
+
+  // En pantallas justas los paneles se estrechan para dejar sitio al mapa
+  const isTight = width < 1280;
+  const leftPanelWidth = isTight ? 264 : 304;
+  const rightPanelWidth = isTight ? 336 : 384;
+  const margin = 24;
 
   const strategiesForList = useMemo(() => [...savedStrategies].reverse(), [savedStrategies]);
 
-  return (
-    <div className="min-h-screen bg-background p-4 md:p-8">
-      <div className="max-w-7xl mx-auto">
+  const strategyTitle = (strategy: SavedStrategy) => strategy.name || strategy.route || 'Sin nombre';
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Panel - Logo and Mis Estrategias */}
-          <div className="lg:col-span-1">
-            {/* Logo */}
-            <div className="mb-6">
-              <Logo color="#111111" />
-            </div>
+  const strategiesPanel = (
+    <section className={`home-panel home-panel--strategies${isMobile ? '' : ' bg-white/50 backdrop-blur-sm'}`} style={isMobile ? undefined : { width: leftPanelWidth }} aria-label="Mis estrategias">
+      <div className="home-panel__head">
+        {!isMobile && <h2>Mis estrategias</h2>}
+        <Button onClick={onCreateNew} className="w-full">
+          <Plus className="mr-2 h-4 w-4" />
+          Crear estrategia
+        </Button>
+        {savedStrategies.length === 0 && (
+          <p className="home-note">Aquí aparecerán las que guardes. Empieza con tu GPX o elige una carrera del mapa.</p>
+        )}
+      </div>
+      {savedStrategies.length > 0 && (
+        <ul className="home-list custom-scrollbar">
+          {strategiesForList.map((strategy) => (
+            <li key={strategy.id} className="home-row home-row--strategy">
+              <button type="button" className="home-row__main" disabled={!onLoadStrategy} onClick={() => onLoadStrategy?.(strategy)}>
+                <span className="home-row__text">
+                  <strong>{strategyTitle(strategy)}</strong>
+                  <span>Objetivo {strategy.targetTime}</span>
+                  <span>Guardada el {formatDate(strategy.date)}</span>
+                </span>
+              </button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <button type="button" className="home-icon-button" aria-label={`Eliminar ${strategyTitle(strategy)}`}>
+                  <Trash2 size={16} />
+                </button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Eliminar Estrategia</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    ¿Estás seguro de que quieres eliminar "{strategy.name || strategy.route || 'esta estrategia'}"? Esta acción no se puede deshacer.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => onDeleteStrategy(strategy.id)}
+                  >
+                    Eliminar
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 
-            <Card className="p-6">
-              <div className="flex items-center justify-between mb-2">
-                <h2>Mis Estrategias</h2>
-                <Badge variant="secondary">{savedStrategies.length}</Badge>
-              </div>
-
-              <Button onClick={onCreateNew} className="w-full mb-2">
-                <Plus className="mr-2 h-4 w-4" />
-                Crear Nueva Estrategia
-              </Button>
-
-              {savedStrategies.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  <Clock className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                  <p className="text-sm">No tienes estrategias guardadas</p>
-                  <p className="text-xs mt-1">Crea tu primera estrategia de ritmo</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {strategiesForList.map((strategy) => (
-                    <Card key={strategy.id} className="p-4 hover:border-primary/50 transition-colors">
-                      <div className="flex items-start justify-between mb-0">
-                        <div className="flex-1">
-                          <h3 className="text-sm mb-1">{strategy.name || strategy.route || 'Sin nombre'}</h3>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <Calendar className="h-3 w-3" />
-                            {formatDate(strategy.date)}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1 mb-3">
-                        <Clock className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-xs text-muted-foreground">
-                          Objetivo: {strategy.targetTime}
-                        </span>
-                      </div>
-
-                      <div className="flex gap-2">
-                        {onLoadStrategy && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="flex-1"
-                            onClick={() => onLoadStrategy(strategy)}
-                          >
-                            <Play className="mr-1 h-3 w-3" />
-                            Ver
-                          </Button>
-                        )}
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>Eliminar Estrategia</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                ¿Estás seguro de que quieres eliminar "{strategy.name || strategy.route || 'esta estrategia'}"? Esta acción no se puede deshacer.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => onDeleteStrategy(strategy.id)}
-                              >
-                                Eliminar
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </Card>
-          </div>
-
-          {/* Right Panel - Carreras Populares */}
-          <div className="lg:col-span-2 space-y-6">
-            <Card className="p-6">
-              <div className="flex items-center justify-between mb-0">
-                <div>
-                  <h2 className="mb-1">Carreras Populares</h2>
-                  <p className="text-sm text-muted-foreground">
-                    Planifica tu estrategia con estos recorridos oficiales
-                  </p>
-                </div>
-              </div>
-
-              {/* Controles de filtrado y ordenamiento */}
-              <div className="flex flex-wrap gap-2 mb-0">
-                {/* Buscador */}
-                <div className="flex-1 min-w-[200px]">
-                  <Input
-                    type="text"
-                    placeholder="Buscar carreras..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="border border-border"
-                  />
-                </div>
-
-                <div className="w-[180px] shrink-0">
-                  <Select value={sortBy} onValueChange={(value: 'date' | 'elevation') => setSortBy(value)}>
-                    <SelectTrigger className="w-full min-w-[180px] max-w-[180px]" style={{ width: '180px' }}>
-                      <SelectValue placeholder="Ordenar por" />
-                    </SelectTrigger>
-                    <SelectContent className="w-[180px]">
-                      <SelectItem value="date">Fecha próxima</SelectItem>
-                      <SelectItem value="elevation">Menor desnivel</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="w-[180px] shrink-0">
-                  <Select value={filterDistance} onValueChange={setFilterDistance}>
-                    <SelectTrigger className="w-full min-w-[180px] max-w-[180px]" style={{ width: '180px' }}>
-                      <SelectValue placeholder="Distancia" />
-                    </SelectTrigger>
-                    <SelectContent className="w-[180px]">
-                      <SelectItem value="all">Todas las distancias</SelectItem>
-                      <SelectItem value="5K">5K</SelectItem>
-                      <SelectItem value="10K">10K</SelectItem>
-                      <SelectItem value="Media Maratón">Media Maratón</SelectItem>
-                      <SelectItem value="Maratón">Maratón</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="w-[180px] shrink-0">
-                  <Select value={filterSurface} onValueChange={setFilterSurface}>
-                    <SelectTrigger className="w-full min-w-[180px] max-w-[180px]" style={{ width: '180px' }}>
-                      <SelectValue placeholder="Tipo de carrera" />
-                    </SelectTrigger>
-                    <SelectContent className="w-[180px]">
-                      <SelectItem value="all">Todos los tipos</SelectItem>
-                      <SelectItem value="Asfalto">Asfalto</SelectItem>
-                      <SelectItem value="Trail">Trail</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredAndSortedRaces.map((race) => (
-                  <Card key={race.id} className="p-4 hover:border-primary/50 transition-colors">
-                    <div>
-                      <h3 className="mb-1">{race.name}</h3>
-                      <p className="text-xs text-muted-foreground mb-2">
-                        {race.location}
-                      </p>
-                      <div className="flex items-center gap-1 mb-3">
-                        <Calendar className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-xs text-muted-foreground">{race.date}</span>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2 mb-3">
-                        <Badge variant="secondary" className="text-xs">
-                          {race.distance}
-                        </Badge>
-                        {race.elevation && (
-                          <Badge variant="secondary" className="text-xs">
-                            {race.elevation}
-                          </Badge>
-                        )}
-                        {race.surface && (
-                          <Badge variant="secondary" className="text-xs">
-                            {race.surface}
-                          </Badge>
-                        )}
-                      </div>
-
-                      <Button
-                        size="sm"
-                        className="w-full"
-                        disabled={isLoadingRaces || !onSelectRace}
-                        onClick={() => onSelectRace?.(race)}
-                      >
-                        {loadingRaceId === race.id ? 'Cargando GPX...' : 'Cargar en el planificador'}
-                      </Button>
-                    </div>
-                  </Card>
-                ))}
-
-                {racesError && (
-                  <Card className="p-4 border-dashed border-secondary text-sm text-muted-foreground">
-                    {racesError}
-                  </Card>
-                )}
-              </div>
-            </Card>
-          </div>
+  const racesPanel = (
+    <section className={`home-panel home-panel--races${isMobile ? '' : ' bg-white/50 backdrop-blur-sm'}`} style={isMobile ? undefined : { width: rightPanelWidth }} aria-label="Carreras">
+      <div className="home-panel__head">
+        {!isMobile && (
+          <h2>
+            Carreras <span className="home-count">{filteredAndSortedRaces.length}</span>
+          </h2>
+        )}
+        <Input
+          type="search"
+          placeholder="Buscar por nombre o provincia"
+          aria-label="Buscar carreras"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="border border-border"
+        />
+        <div className="home-filters">
+          <Select value={filterDistance} onValueChange={setFilterDistance}>
+            <SelectTrigger size="sm" aria-label="Distancia">
+              <SelectValue>{filterDistance === 'all' ? 'Distancia' : shortDistance(filterDistance)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas las distancias</SelectItem>
+              <SelectItem value="5K">5K</SelectItem>
+              <SelectItem value="10K">10K</SelectItem>
+              <SelectItem value="Media Maratón">Media Maratón</SelectItem>
+              <SelectItem value="Maratón">Maratón</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterSurface} onValueChange={setFilterSurface}>
+            <SelectTrigger size="sm" aria-label="Superficie">
+              <SelectValue>{filterSurface === 'all' ? 'Superficie' : filterSurface}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas las superficies</SelectItem>
+              <SelectItem value="Asfalto">Asfalto</SelectItem>
+              <SelectItem value="Trail">Trail</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={sortBy} onValueChange={(value: 'date' | 'elevation') => setSortBy(value)}>
+            <SelectTrigger size="sm" aria-label="Ordenar por">
+              <SelectValue>{sortBy === 'date' ? 'Por fecha' : 'Por desnivel'}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="date">Fecha próxima</SelectItem>
+              <SelectItem value="elevation">Menor desnivel</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
-    </div>
+
+      {racesError && <p className="home-note home-note--padded">{racesError}</p>}
+      {isLoadingRaces && <p className="home-note home-note--padded">Cargando carreras…</p>}
+      {!racesError && !isLoadingRaces && filteredAndSortedRaces.length === 0 && (
+        <div className="home-note home-note--padded">
+          <p>{hasFilters ? 'Ninguna carrera coincide con la búsqueda.' : 'Todavía no hay carreras publicadas.'}</p>
+          {hasFilters && (
+            <Button size="sm" variant="outline" className="mt-2" onClick={clearFilters}>Quitar filtros</Button>
+          )}
+        </div>
+      )}
+
+      <ul ref={raceListRef} className="home-list custom-scrollbar">
+        {filteredAndSortedRaces.map((race) => {
+          const isSelected = !!selection?.ids.includes(race.id);
+          const isPast = isPastRace(race);
+          return (
+            <li
+              key={race.id}
+              data-race-id={race.id}
+              className={`home-row${isSelected ? ' home-row--selected' : ''}`}
+              onMouseEnter={() => setHoveredId(race.id)}
+              onMouseLeave={() => setHoveredId(null)}
+            >
+              <button
+                type="button"
+                className="home-row__main"
+                aria-expanded={isSelected}
+                onFocus={() => setHoveredId(race.id)}
+                onBlur={() => setHoveredId(null)}
+                onClick={() => setSelection(isSelected ? null : { ids: [race.id], fromMap: false })}
+              >
+                <span className="race-slab"><b>{shortDistance(race.distance)}</b></span>
+                <span className="home-row__text">
+                  <strong>{race.name}</strong>
+                  <span>{shortLocation(race.location)}</span>
+                  <span>{[isPast ? `Celebrada el ${race.date}` : race.date, race.elevation].filter(Boolean).join(', ')}</span>
+                </span>
+              </button>
+              {isSelected && (
+                <Button
+                  size="sm"
+                  className="home-row__action"
+                  disabled={!onSelectRace || loadingRaceId != null}
+                  onClick={() => onSelectRace?.(race)}
+                >
+                  {loadingRaceId === race.id ? 'Cargando recorrido…' : 'Cargar en el planificador'}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+
+  return (
+    <main className={`home${isMobile ? ' home--mobile' : ''}`}>
+      <h1 className="home-title">Pace Test: carreras y estrategias de ritmo</h1>
+      <RaceMap
+        races={locatedRaces}
+        hasCanaryRaces={hasCanaryRaces}
+        selection={selection}
+        hoveredId={hoveredId}
+        onSelect={(next) => {
+          setSelection(next);
+          if (next) setMobileTab('races');
+        }}
+        onLoadRace={onSelectRace}
+        loadingRaceId={loadingRaceId}
+        showCard={!isMobile}
+        insetLeft={isMobile ? 0 : leftPanelWidth + margin}
+        insetRight={isMobile ? 0 : rightPanelWidth + margin}
+      />
+
+      {isMobile ? (
+        <>
+          <div className="home-logo"><Logo width={130} /></div>
+          <div className="home-sheet">
+            <div className="home-tabs" role="tablist">
+              <button type="button" role="tab" aria-selected={mobileTab === 'races'} onClick={() => setMobileTab('races')}>
+                Carreras <span className="home-count">{filteredAndSortedRaces.length}</span>
+              </button>
+              <button type="button" role="tab" aria-selected={mobileTab === 'strategies'} onClick={() => setMobileTab('strategies')}>
+                Mis estrategias <span className="home-count">{savedStrategies.length}</span>
+              </button>
+            </div>
+            {mobileTab === 'races' ? racesPanel : strategiesPanel}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="home-left">
+            <Logo width={leftPanelWidth - 40} />
+            {strategiesPanel}
+          </div>
+          {racesPanel}
+        </>
+      )}
+    </main>
   );
 }

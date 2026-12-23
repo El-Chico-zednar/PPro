@@ -1,0 +1,128 @@
+/* Home: mapa de España a pantalla completa con paneles flotantes.
+   src/index.css es Tailwind precompilado, así que lo propio de la home va aquí. */
+
+.home {
+  --ink: #000;
+  --accent: #4f46e5; /* el mismo azul del recorrido en el planificador */
+  --line: rgb(0 0 0 / 0.1);
+  --quiet: #55565e;
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #d4dadc; /* mar de CARTO light, para que no destelle al cargar */
+  color: var(--ink);
+}
+
+/* Solo para lectores de pantalla: el logo ya hace de título visible */
+.home-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Mapa */
+.race-map { position: absolute; inset: 0; z-index: 0; isolation: isolate; }
+.race-map__canvas { position: absolute; inset: 0; z-index: 0; background: #d4dadc; font: inherit; }
+/* Con zoom fraccionario, el plus-lighter de Leaflet dibuja líneas claras entre teselas */
+.race-map__canvas.leaflet-container img.leaflet-tile { mix-blend-mode: normal; }
+.race-map__error {
+  position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  max-width: 260px; text-align: center; font-size: 14px;
+}
+.race-map__regions {
+  position: absolute; z-index: 1; bottom: 24px; display: flex; justify-content: center; gap: 4px;
+  pointer-events: none;
+}
+.race-map__regions button {
+  pointer-events: auto; height: 32px; padding: 0 14px; border-radius: 6px; font-size: 13px;
+  background: rgb(255 255 255 / 0.9); border: 1px solid var(--line); cursor: pointer;
+}
+.race-map__regions button:hover { background: #fff; border-color: var(--ink); }
+
+/* Placa inclinada: la misma pendiente (~32°) que las letras del logo */
+.race-slab {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 34px; height: 20px; padding: 0 5px; flex: none;
+  background: var(--ink); color: #fff; transform: skewX(-32deg); border-radius: 2px;
+}
+.race-slab b { transform: skewX(20deg); font-size: 12px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.race-slab--group { box-shadow: 4px -4px 0 -1px #d4dadc, 4px -4px 0 0 var(--ink); }
+
+.race-pin { display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.race-pin .race-slab { outline: 1.5px solid #fff; transition: background-color 120ms, scale 120ms; }
+.race-pin .race-slab--group { outline: 0; }
+.race-pin:hover .race-slab, .race-pin--active .race-slab { background: var(--accent); scale: 1.2; }
+.race-pin:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* Recorrido de la carrera elegida */
+.race-route--drawing { stroke-dasharray: 1; animation: race-route-draw 1.4s ease-in-out both; }
+@keyframes race-route-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* Ficha */
+.race-popup .leaflet-popup-content-wrapper { border-radius: 8px; padding: 0; box-shadow: 0 6px 24px rgb(0 0 0 / 0.18); }
+.race-popup .leaflet-popup-content { margin: 0; font: inherit; }
+.race-popup .leaflet-popup-tip { box-shadow: none; }
+.race-card { position: relative; max-height: 300px; overflow-y: auto; }
+.race-card__race { padding: 14px; }
+.race-card__race + .race-card__race { border-top: 1px solid var(--line); }
+.race-card__race h3 { font-size: 15px; line-height: 1.3; font-weight: 600; margin: 0 24px 4px 0; text-wrap: balance; }
+.race-card .race-card__race p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--quiet); }
+.race-card__race > :last-child { margin-top: 12px; }
+.race-card__close {
+  position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; display: grid; place-items: center;
+  border-radius: 6px; cursor: pointer;
+}
+.race-card__close:hover { background: rgb(0 0 0 / 0.06); }
+
+/* Paneles */
+.home-left {
+  position: absolute; z-index: 1; top: 24px; left: 24px; bottom: 40px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 20px; pointer-events: none;
+}
+.home-left > * { flex-shrink: 0; }
+.home-left > .home-panel { flex-shrink: 1; pointer-events: auto; }
+.home-panel {
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 12px;
+}
+.home > .home-panel--races { position: absolute; z-index: 1; top: 24px; right: 24px; max-height: calc(100% - 48px); }
+.home-panel__head { flex: none; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.home-panel__head h2 { margin: 0; font-size: 18px; line-height: 1.2; font-weight: 600; }
+.home-count { font-weight: 400; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.home-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.home-filters [data-slot='select-trigger'] { padding-inline: 8px; gap: 2px; font-size: 13px; }
+.home-note { margin: 0; font-size: 13px; line-height: 1.45; color: var(--quiet); }
+.home-note--padded { padding: 0 16px 16px; }
+
+.home-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.home-row { border-top: 1px solid var(--line); }
+.home-row:hover { background: rgb(255 255 255 / 0.75); }
+.home-row--selected, .home-row--selected:hover { background: #fff; }
+.home-row__main { display: flex; align-items: flex-start; gap: 16px; width: 100%; padding: 12px 16px 12px 20px; text-align: left; cursor: pointer; }
+.home-row__main .race-slab { margin-top: 1px; min-width: 36px; }
+.home-row--selected .race-slab { background: var(--accent); }
+.home-row__text { display: flex; flex-direction: column; min-width: 0; font-size: 13px; line-height: 1.45; color: var(--quiet); }
+.home-row__text strong { font-size: 14px; line-height: 1.35; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.home-row__action { display: flex; width: calc(100% - 32px); margin: 0 16px 14px; }
+.home-row--strategy { display: flex; align-items: center; padding-right: 10px; }
+.home-row--strategy .home-row__main { flex: 1; min-width: 0; padding-left: 16px; padding-right: 8px; }
+.home-icon-button { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 6px; color: var(--quiet); cursor: pointer; }
+.home-icon-button:hover { color: #b91c1c; background: rgb(0 0 0 / 0.05); }
+
+.home button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Móvil y tablet: mapa arriba, panel debajo */
+.home--mobile { display: flex; flex-direction: column; }
+.home--mobile .race-map { position: relative; inset: auto; flex: 0 0 44%; }
+.home--mobile .race-map__regions { bottom: 24px; justify-content: flex-end; padding-right: 12px; }
+.home--mobile .leaflet-bottom { bottom: 12px; } /* el panel pisa 12px del mapa */
+.home-logo { position: absolute; z-index: 1; top: 16px; left: 16px; pointer-events: none; }
+.home-sheet {
+  position: relative; z-index: 1; flex: 1; min-height: 0; margin-top: -12px;
+  display: flex; flex-direction: column; background: #fff; border-radius: 12px 12px 0 0;
+}
+.home-tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+.home-tabs button { height: 48px; font-size: 14px; color: var(--quiet); border-bottom: 2px solid transparent; cursor: pointer; }
+.home-tabs button[aria-selected='true'] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.home-sheet .home-panel { flex: 1; border: 0; border-radius: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .race-pin .race-slab { transition: none; }
+}

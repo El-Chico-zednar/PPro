@@ -2827,3 +2827,32 @@ html {
         display: flex;
     }
 }
+
+/* Tabla de ritmos en paneles estrechos */
+.pace-table--compact table {
+    font-size: 12px;
+}
+.pace-table--compact th,
+.pace-table--compact td {
+    padding-inline: 4px;
+}
+.pace-table--compact td > div {
+    gap: 4px;
+}
+
+/* Con zoom fraccionario, el plus-lighter de Leaflet dibuja líneas claras entre teselas */
+#route-map.leaflet-container img.leaflet-tile {
+    mix-blend-mode: normal;
+}
+
+/* Botón principal: el morado del recorrido y de la carrera elegida */
+.btn-primary {
+    background-color: #4f46e5;
+    color: #fff;
+}
+.btn-primary:hover {
+    background-color: #4338ca;
+}
+.btn-primary:active {
+    background-color: #3730a3;
+}
