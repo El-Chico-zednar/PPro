@@ -9,14 +9,27 @@ interface HoverPoint {
   elevation: number;
 }
 
+export interface MapInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+const NO_INSETS: MapInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+
 interface RouteMapProps {
   route: RouteData;
   paceData: PaceStrategy | null;
   hoverPoint?: HoverPoint | null;
   mapTileLayer?: string;
+  /** Píxeles que tapan los paneles flotantes: la ruta se encuadra en lo que queda libre */
+  insets?: MapInsets;
 }
 
-export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light' }: RouteMapProps) {
+export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', insets = NO_INSETS }: RouteMapProps) {
+  const insetsRef = useRef(insets);
+  insetsRef.current = insets;
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const routeLayerRef = useRef<any>(null);
@@ -61,7 +74,11 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light' }
     if (!map || !routeLayerRef.current || !container) return;
     if (container.clientWidth === 0 || container.clientHeight === 0) return;
     map.invalidateSize();
-    map.fitBounds(routeLayerRef.current.getBounds(), { padding: [30, 30] });
+    const { top, right, bottom, left } = insetsRef.current;
+    map.fitBounds(routeLayerRef.current.getBounds(), {
+      paddingTopLeft: [left + 30, top + 30],
+      paddingBottomRight: [right + 30, bottom + 30],
+    });
   };
 
   const updateIntervalMarkerVisibility = () => {
@@ -161,6 +178,7 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light' }
       // Create map instance
       const map = L.map(mapContainerRef.current, {
         zoomControl: false,
+        zoomSnap: 0.25, // aprovecha mejor el hueco libre que los saltos de zoom enteros
         scrollWheelZoom: true,
         attributionControl: true,
         preferCanvas: false
@@ -351,6 +369,11 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light' }
     observer.observe(container);
     return () => observer.disconnect();
   }, [leafletReady]);
+
+  // Los paneles han cambiado de ancho: reencuadrar salvo que el usuario haya movido el mapa
+  useEffect(() => {
+    if (leafletReady && !userMovedMapRef.current) fitRoute();
+  }, [leafletReady, insets.top, insets.right, insets.bottom, insets.left]);
 
   // Cleanup on unmount
   useEffect(() => {

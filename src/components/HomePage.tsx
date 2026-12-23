@@ -176,7 +176,7 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
   const strategyTitle = (strategy: SavedStrategy) => strategy.name || strategy.route || 'Sin nombre';
 
   const strategiesPanel = (
-    <section className="home-panel home-panel--strategies" style={isMobile ? undefined : { width: leftPanelWidth }} aria-label="Mis estrategias">
+    <section className={`home-panel home-panel--strategies${isMobile ? '' : ' bg-white/50 backdrop-blur-sm'}`} style={isMobile ? undefined : { width: leftPanelWidth }} aria-label="Mis estrategias">
       <div className="home-panel__head">
         {!isMobile && <h2>Mis estrategias</h2>}
         <Button onClick={onCreateNew} className="w-full">
@@ -229,7 +229,7 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
   );
 
   const racesPanel = (
-    <section className="home-panel home-panel--races" style={isMobile ? undefined : { width: rightPanelWidth }} aria-label="Carreras">
+    <section className={`home-panel home-panel--races${isMobile ? '' : ' bg-white/50 backdrop-blur-sm'}`} style={isMobile ? undefined : { width: rightPanelWidth }} aria-label="Carreras">
       <div className="home-panel__head">
         {!isMobile && (
           <h2>

@@ -35,7 +35,7 @@ import { Logo } from './components/Logo';
 
 export default function App() {
   const navigate = useNavigate();
-  const { isMobile } = useViewport();
+  const { width: viewportWidth, isMobile } = useViewport();
   const [currentRoute, setCurrentRoute] = useState<RouteData | null>(null);
   const [strategyName, setStrategyName] = useState('');
   const [targetTime, setTargetTime] = useState('00:45:00');
@@ -475,6 +475,22 @@ export default function App() {
     />
   );
 
+  // Los paneles crecen con la pantalla entre 1024 y 1440px, para que siempre quede
+  // hueco en medio donde ver el recorrido entero
+  const panelWidth = (narrow: number, wide: number) => {
+    const progress = Math.min(1, Math.max(0, (viewportWidth - 1024) / (1440 - 1024)));
+    return Math.round(narrow + (wide - narrow) * progress);
+  };
+  const panelMargin = 24;
+  const configPanelWidth = panelWidth(272, 336);
+  const resultsPanelWidth = panelWidth(372, 512);
+  const mapInsets = {
+    top: viewportWidth >= 1280 ? 72 : 0, // el logo va centrado sobre el mapa
+    right: resultsPanelWidth + panelMargin,
+    bottom: 48, // selector de mapa
+    left: configPanelWidth + panelMargin,
+  };
+
   const plannerPageElement = (
     <div className="min-h-screen h-screen bg-background overflow-hidden relative">
       {/* Mapa de fondo */}
@@ -485,6 +501,7 @@ export default function App() {
             paceData={paceData}
             hoverPoint={hoverPoint}
             mapTileLayer={mapTileLayer}
+            insets={mapInsets}
           />
         </div>
       )}
@@ -497,7 +514,10 @@ export default function App() {
       {/* Contenedor de paneles laterales */}
       <div className="absolute inset-0 z-20 pointer-events-none flex justify-between items-start">
         {/* Panel izquierdo - Configuración */}
-        <div className="w-84 max-w-88 max-h-[calc(100vh-24px)] pointer-events-auto ml-6 pt-8 flex flex-col">
+        <div
+          className="shrink-0 max-h-[calc(100vh-24px)] pointer-events-auto ml-6 pt-8 flex flex-col"
+          style={{ width: configPanelWidth }}
+        >
           {/* En pantallas estrechas no hay hueco central: el logo va encima del panel */}
           <button
             type="button"
@@ -610,7 +630,10 @@ export default function App() {
         </div>
 
         {/* Panel derecho - Resultados */}
-        <div className="w-fit min-w-96 max-w-128 h-full overflow-y-auto pointer-events-auto space-y-4 mr-6 mt-[-16px] pt-12">
+        <div
+          className="shrink-0 h-full overflow-y-auto pointer-events-auto space-y-4 mr-6 mt-[-16px] pt-12"
+          style={{ width: resultsPanelWidth }}
+        >
           {paceData && (
             <>
               <Card className="p-4 bg-white/50 backdrop-blur-sm">
@@ -622,17 +645,18 @@ export default function App() {
                 />
               </Card>
 
-              <Card className="bg-white/95 backdrop-blur-sm p-0">
+              <Card className="bg-white/50 backdrop-blur-sm p-0">
                 <PaceTable
                   paceData={paceData}
                   intervalType={intervalType}
+                  compact={resultsPanelWidth < 500}
                 />
               </Card>
             </>
           )}
 
           {!paceData && currentRoute && (
-            <Card className="p-12 bg-white/95 backdrop-blur-sm shadow-2xl">
+            <Card className="p-12 bg-white/50 backdrop-blur-sm shadow-2xl">
               <div className="text-center text-muted-foreground">
                 <Play className="h-16 w-16 mx-auto mb-4 opacity-50" />
                 <p>Ajustando parámetros...</p>
@@ -641,7 +665,7 @@ export default function App() {
           )}
 
           {!currentRoute && (
-            <Card className="p-12 bg-white/95 backdrop-blur-sm">
+            <Card className="p-12 bg-white/50 backdrop-blur-sm">
               <div className="text-center text-muted-foreground">
                 <p>Sube un archivo GPX o TCX, o selecciona una distancia para comenzar</p>
               </div>
@@ -652,7 +676,10 @@ export default function App() {
 
       {/* Map Texture Selector - Bottom Center */}
       {currentRoute && !currentRoute.isVirtual && (
-        <div className="bottom-centered z-30 flex justify-center pointer-events-none">
+        <div
+          className="bottom-centered z-30 flex justify-center pointer-events-none"
+          style={{ left: (mapInsets.left + viewportWidth - mapInsets.right) / 2 }}
+        >
           <div className="pointer-events-auto">
             <Select value={mapTileLayer} onValueChange={setMapTileLayer}>
               <SelectTrigger className="w-44 h-8 text-sm bg-white/90 border-gray-300">
@@ -725,8 +752,9 @@ export default function App() {
     <>
       <Routes>
         <Route path="/home" element={homePageElement} />
-        <Route path="/race-planner" element={plannerPageElement} />
-        <Route path="/mrace-planner" element={mobilePlannerElement} />
+        {/* Decide el ancho y no la URL, para que al redimensionar la ventana cambie de versión */}
+        <Route path="/race-planner" element={isMobile ? mobilePlannerElement : plannerPageElement} />
+        <Route path="/mrace-planner" element={isMobile ? mobilePlannerElement : plannerPageElement} />
         <Route path="/" element={<Navigate to="/home" replace />} />
         <Route path="*" element={<Navigate to="/home" replace />} />
       </Routes>

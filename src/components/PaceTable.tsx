@@ -6,9 +6,13 @@ import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 interface PaceTableProps {
   paceData: PaceStrategy;
   intervalType: IntervalType;
+  /** Panel estrecho: letra y márgenes menores, sin la columna de distancia si es siempre igual */
+  compact?: boolean;
 }
 
-export function PaceTable({ paceData, intervalType }: PaceTableProps) {
+export function PaceTable({ paceData, intervalType, compact = false }: PaceTableProps) {
+  const showDistance = !compact || intervalType === 'elevation';
+
   const getIntervalLabel = (index: number): string => {
     if (intervalType === 'km') {
       return `${index + 1}`;
@@ -35,7 +39,7 @@ export function PaceTable({ paceData, intervalType }: PaceTableProps) {
 
 
   return (
-    <div className="space-y-4" style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace' }}>
+    <div className={`space-y-4${compact ? ' pace-table--compact' : ''}`} style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace' }}>
       {/* Table */}
       <div className="overflow-hidden rounded-xl">
         <div className="overflow-x-auto">
@@ -43,7 +47,7 @@ export function PaceTable({ paceData, intervalType }: PaceTableProps) {
             <TableHeader>
               <TableRow className="bg-indigo-50">
                 <TableHead className="text-indigo-900 text-center">Int</TableHead>
-                <TableHead className="text-indigo-900 text-center">Dist</TableHead>
+                {showDistance && <TableHead className="text-indigo-900 text-center">Dist</TableHead>}
                 <TableHead className="text-indigo-900 text-center">Dt.Acum</TableHead>
                 <TableHead className="text-indigo-900 text-center">Ritmo</TableHead>
                 <TableHead className="text-indigo-900 text-center">Tiempo</TableHead>
@@ -65,9 +69,11 @@ export function PaceTable({ paceData, intervalType }: PaceTableProps) {
                     <TableCell className="text-center text-indigo-900">
                       {getIntervalLabel(index)}
                     </TableCell>
-                    <TableCell className="text-right text-indigo-700">
-                      {distanceKm.toFixed(2)} km
-                    </TableCell>
+                    {showDistance && (
+                      <TableCell className="text-right text-indigo-700">
+                        {distanceKm.toFixed(2)} km
+                      </TableCell>
+                    )}
                     <TableCell className="text-right text-indigo-900">
                       {cumulativeDistanceKm.toFixed(2)} km
                     </TableCell>
