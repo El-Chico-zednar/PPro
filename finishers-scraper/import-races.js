@@ -448,6 +448,26 @@ async function downloadGpxForDistance(page, panelSelector) {
 }
 
 
+// Las carreras se conservan hasta seis meses después de celebrarse
+const KEEP_PAST_MONTHS = 6;
+
+function oldestKeptDate() {
+    const now = new Date();
+    return new Date(Date.UTC(now.getFullYear(), now.getMonth() - KEEP_PAST_MONTHS, now.getDate(), 12))
+        .toISOString()
+        .slice(0, 10);
+}
+
+// finishers.com pone el año de la próxima edición en el título pero mantiene la fecha de
+// la anterior hasta que se anuncia la nueva. Si la fecha ya ha pasado, el nombre debe
+// llevar el año en que se corrió ("Maratón X 2027" del 10/10/2026 -> "Maratón X 2026").
+function nameForEdition(name, eventDate) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (!eventDate || eventDate >= today) return name;
+    const year = eventDate.slice(0, 4);
+    return name.replace(/\b20\d{2}\b/g, (found) => (found > year ? year : found));
+}
+
 // Procesa una carrera
 async function importOneRace(browser, eventUrl, { dryRun = false } = {}) {
     const slug = getSlugFromUrl(eventUrl);
@@ -467,14 +487,13 @@ async function importOneRace(browser, eventUrl, { dryRun = false } = {}) {
         return;
     }
 
-    // finishers.com pone el año de la próxima edición en el título pero mantiene la fecha
-    // de la anterior hasta que se anuncia la nueva: esas carreras ya se han celebrado.
-    const today = new Date().toISOString().slice(0, 10);
-    if (baseData.event_date && baseData.event_date < today) {
-        console.log(`⊘ ${baseData.name}: la fecha publicada (${baseData.event_date}) ya ha pasado, salto.`);
+    const oldest = oldestKeptDate();
+    if (baseData.event_date && baseData.event_date < oldest) {
+        console.log(`⊘ ${baseData.name}: se celebró el ${baseData.event_date}, hace más de ${KEEP_PAST_MONTHS} meses, salto.`);
         await page.close();
         return;
     }
+    baseData.name = nameForEdition(baseData.name, baseData.event_date);
 
     const distances = await detectAvailableDistances(page);
 
@@ -630,15 +649,15 @@ function expandListingPages(listingUrl, pages) {
     });
 }
 
-// Borra las carreras con fecha anterior a hoy (fila + GPX en storage)
+// Borra las carreras celebradas hace más de KEEP_PAST_MONTHS meses (fila + GPX en storage)
 async function prunePastRaces({ dryRun }) {
     const supabase = getSupabase();
-    const today = new Date().toISOString().slice(0, 10);
+    const oldest = oldestKeptDate();
 
     const { data, error } = await supabase
         .from(TARGET_TABLE)
         .select("id, name, distance_km, event_date, gpx_storage_path")
-        .lt("event_date", today)
+        .lt("event_date", oldest)
         .order("event_date", { ascending: true });
 
     if (error) {
@@ -647,7 +666,7 @@ async function prunePastRaces({ dryRun }) {
         return;
     }
 
-    console.log(`\n🧹 ${data.length} carreras con fecha anterior a ${today}:`);
+    console.log(`\n🧹 ${data.length} carreras con fecha anterior a ${oldest}:`);
     for (const race of data) {
         console.log(`  - ${race.event_date}  ${race.name} (${race.distance_km})`);
     }
@@ -695,7 +714,7 @@ Origen de las carreras (se pueden combinar):
   --pages <n>             Recorre las páginas 1..n de cada --listing
 
 Mantenimiento:
-  --prune-past            Borra las carreras con fecha pasada (fila y GPX)
+  --prune-past            Borra las celebradas hace más de 6 meses (fila y GPX)
 
 Otras opciones:
   --dry-run               Hace todo menos escribir en Supabase (muestra lo que guardaría o borraría)

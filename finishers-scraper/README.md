@@ -33,7 +33,7 @@ npm run import -- --listing "https://www.finishers.com/es/courses?discipline=roa
 # Probar sin escribir nada en Supabase
 npm run import:dry -- https://www.finishers.com/es/evento/maraton-de-malaga
 
-# Borrar carreras con fecha pasada (fila + GPX). Revisa antes con prune:dry
+# Borrar carreras celebradas hace más de 6 meses (fila + GPX). Revisa antes con prune:dry
 npm run prune:dry
 npm run prune
 ```

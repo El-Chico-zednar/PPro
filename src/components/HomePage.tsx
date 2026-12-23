@@ -16,7 +16,7 @@ import {
   AlertDialogTrigger,
 } from './ui/alert-dialog';
 import { SavedStrategy } from '../types/strategy';
-import { PopularRace, isInCanaries, shortDistance, shortLocation } from '../types/race';
+import { PopularRace, isInCanaries, isInRaceWindow, isPastRace, shortDistance, shortLocation } from '../types/race';
 import { useViewport } from '../hooks/useViewport';
 import { useRaceLocations } from '../hooks/useRaceLocations';
 import { Logo } from './Logo';
@@ -80,7 +80,7 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
 
       if (data && data.length > 0) {
         setPopularRaces(
-          data.map((race) => ({
+          data.filter((race) => isInRaceWindow(race.event_date)).map((race) => ({
             ...race,
             name: race.name || 'Sin nombre',
             distance: race.distance_km || 'Sin distancia',
@@ -122,12 +122,13 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
     })
     .sort((a, b) => {
       if (sortBy === 'date') {
-        // Ordenar por fecha próxima usando event_date original
-        if (!a.event_date) return 1;
-        if (!b.event_date) return -1;
-        const dateA = new Date(a.event_date);
-        const dateB = new Date(b.event_date);
-        return dateA.getTime() - dateB.getTime();
+        // Próximas primero (la más cercana arriba), luego sin fecha y al final las
+        // celebradas, de la más reciente a la más antigua
+        const group = (race: PopularRace) => (!race.event_date ? 1 : isPastRace(race) ? 2 : 0);
+        const byGroup = group(a) - group(b);
+        if (byGroup !== 0 || !a.event_date || !b.event_date) return byGroup;
+        const byDate = a.event_date.localeCompare(b.event_date);
+        return group(a) === 2 ? -byDate : byDate;
       } else {
         // Ordenar por menor desnivel
         // Las que no tienen el desnivel publicado van al final
@@ -292,6 +293,7 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
       <ul ref={raceListRef} className="home-list custom-scrollbar">
         {filteredAndSortedRaces.map((race) => {
           const isSelected = !!selection?.ids.includes(race.id);
+          const isPast = isPastRace(race);
           return (
             <li
               key={race.id}
@@ -312,7 +314,7 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
                 <span className="home-row__text">
                   <strong>{race.name}</strong>
                   <span>{shortLocation(race.location)}</span>
-                  <span>{[race.date, race.elevation].filter(Boolean).join(', ')}</span>
+                  <span>{[isPast ? `Celebrada el ${race.date}` : race.date, race.elevation].filter(Boolean).join(', ')}</span>
                 </span>
               </button>
               {isSelected && (

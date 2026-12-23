@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type * as Leaflet from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { X } from 'lucide-react';
-import { LatLng, PopularRace, shortDistance, shortLocation } from '../types/race';
+import { LatLng, PopularRace, isPastRace, shortDistance, shortLocation } from '../types/race';
 import { CARTO_KEY_QUERY } from '../utils/basemap';
 import { loadRaceRoute } from '../utils/raceRoute';
 import { Button } from './ui/button';
@@ -356,7 +356,7 @@ export function RaceMap({
           {selectedRaces.map((race) => (
             <div key={race.id} className="race-card__race">
               <h3>{race.name}</h3>
-              <p>{shortLocation(race.location)}, {race.date}</p>
+              <p>{shortLocation(race.location)}, {isPastRace(race) ? `celebrada el ${race.date}` : race.date}</p>
               <p>{[race.distance, race.elevation, race.surface].filter(Boolean).join(', ')}</p>
               <Button
                 size="sm"
