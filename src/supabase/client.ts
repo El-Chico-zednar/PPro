@@ -8,6 +8,3 @@ export const supabase: SupabaseClient | null =
   supabaseUrl && supabaseAnonKey
     ? createClient(supabaseUrl, supabaseAnonKey)
     : null;
-
-// Optional bucket override for GPX files. Defaults to 'race-tracks'
-export const GPX_BUCKET = import.meta.env.VITE_SUPABASE_GPX_BUCKET || 'race-tracks';
