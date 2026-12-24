@@ -5,8 +5,8 @@ declare global {
   }
 }
 
-// La dirección sin lo que no debe salir del navegador: un enlace compartido lleva
-// el plan en `?plan=` y al iniciar sesión puede quedar un token tras la `#`.
+// La dirección sin lo que no debe salir del navegador: tras la `#` va el plan
+// de un enlace compartido y, al iniciar sesión, puede quedar un token.
 // Solo se conservan las marcas `utm_…`, que dicen de dónde viene la visita.
 export function publicUrl(address: string): string {
   const url = new URL(address);

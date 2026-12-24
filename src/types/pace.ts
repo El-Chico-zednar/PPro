@@ -13,6 +13,7 @@ export interface RouteData {
   totalDistance: number; // in meters
   totalElevationGain: number;
   totalElevationLoss: number;
+  raceId?: number | string; // Carrera del catálogo de la que sale
   isVirtual?: boolean; // Flag para indicar si es una ruta virtual (sin mapa real)
 }
 
