@@ -5,6 +5,12 @@
 .pace-row__number:focus-visible { outline: 2px solid #111; outline-offset: 1px; }
 .pace-row--selected .pace-row__number { background: #111; color: #ffd400; font-weight: 700; }
 
+/* Ordenador: la gráfica acompaña a la tabla mientras hay un tramo elegido */
+@media (min-height: 700px) {
+  .results--selected .results-chart { position: sticky; top: 16px; z-index: 5; background: #fff; box-shadow: 0 6px 16px rgb(0 0 0 / 0.15); }
+  .results--selected .pace-row--selectable { scroll-margin-top: 350px; }
+}
+
 /* Con un tramo elegido, el resto del recorrido se atenúa */
 .leaflet-route-pane { transition: opacity 150ms; }
 .leaflet-route-pane.is-dimmed { opacity: 0.4; }
@@ -18,11 +24,11 @@
 .map-slot { height: 24rem; }
 .map-slot__map { position: relative; height: 100%; overflow: hidden; background: #fff; }
 .map-slot--pinned .map-slot__map {
-  position: fixed; z-index: 40; top: 0; left: 0; right: 0; height: clamp(240px, 36vh, 320px);
+  position: fixed; z-index: 40; top: 0; left: 0; right: 0; height: clamp(256px, 36vh, 320px);
   border-bottom: 1px solid #111; box-shadow: 0 6px 16px rgb(0 0 0 / 0.15);
 }
 .planner-mobile .pace-row--selectable {
-  scroll-margin-top: calc(clamp(240px, 36vh, 320px) + 12px); scroll-margin-bottom: 24px;
+  scroll-margin-top: calc(clamp(256px, 36vh, 320px) + 12px); scroll-margin-bottom: 24px;
 }
 
 .map-slot__style { position: absolute; z-index: 20; top: 8px; right: 8px; }
