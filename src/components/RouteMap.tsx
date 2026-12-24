@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RouteData, PaceStrategy } from '../types/pace';
 import { CARTO_KEY_QUERY } from '../utils/basemap';
 import { BRAND, INK } from '../utils/brand';
+import { enableWheelZoom } from '../utils/wheelZoom';
 
 interface HoverPoint {
   lat: number;
@@ -180,10 +181,11 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
       const map = L.map(mapContainerRef.current, {
         zoomControl: false,
         zoomSnap: 0.25, // aprovecha mejor el hueco libre que los saltos de zoom enteros
-        scrollWheelZoom: true,
         attributionControl: true,
         preferCanvas: false
       });
+      map.attributionControl.setPrefix(false);
+      enableWheelZoom(map);
 
       // Set initial view
       map.setView(

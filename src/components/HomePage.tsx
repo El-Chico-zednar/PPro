@@ -16,7 +16,7 @@ import {
   AlertDialogTrigger,
 } from './ui/alert-dialog';
 import { SavedStrategy } from '../types/strategy';
-import { PopularRace, isInCanaries, isInRaceWindow, isPastRace, shortDistance, shortLocation } from '../types/race';
+import { PopularRace, isInRaceWindow, isPastRace, shortDistance, shortLocation } from '../types/race';
 import { useViewport } from '../hooks/useViewport';
 import { useRaceLocations } from '../hooks/useRaceLocations';
 import { Logo } from './Logo';
@@ -148,7 +148,6 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
     }),
     [filteredAndSortedRaces, locations]
   );
-  const hasCanaryRaces = locatedRaces.some((race) => isInCanaries(race.point));
 
   const hasFilters = searchQuery.trim() !== '' || filterDistance !== 'all' || filterSurface !== 'all';
   const clearFilters = () => {
@@ -339,7 +338,6 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
       <h1 className="home-title">RaceStrat: carreras y estrategias de ritmo</h1>
       <RaceMap
         races={locatedRaces}
-        hasCanaryRaces={hasCanaryRaces}
         selection={selection}
         hoveredId={hoveredId}
         onSelect={(next) => {

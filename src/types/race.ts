@@ -26,8 +26,6 @@ export const shortDistance = (distance: string) => SHORT_DISTANCES[distance] ?? 
 /** "Provincia de las Islas Baleares" → "Islas Baleares" */
 export const shortLocation = (location: string) => location.replace(/^Provincia de (las )?/, '');
 
-export const isInCanaries = ({ lat, lng }: LatLng) => lat < 30 && lng < -13;
-
 // La home enseña un año: seis meses hacia atrás y seis hacia delante
 export const RACE_WINDOW_MONTHS = 6;
 
