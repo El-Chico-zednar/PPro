@@ -13,7 +13,8 @@ import { Label } from './components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './components/ui/select';
 import { useViewport } from './hooks/useViewport';
 
-import { supabase, GPX_BUCKET } from './supabase/client';
+import { supabase } from './supabase/client';
+import { gpxUrl } from './hooks/useRaceLocations';
 import { parseGPX, parseTCX } from './utils/gpxParser';
 import { calculatePaceStrategy } from './utils/paceCalculations';
 import { isSameDistance, suggestedTime } from './utils/targetTime';
@@ -38,74 +39,9 @@ import { readPlan, SharedPlan } from './utils/sharePlan';
 
 /** Descarga y lee el recorrido de una carrera del catálogo */
 async function downloadRoute(race: Pick<PopularRace, 'id' | 'name'>, gpxPath: string): Promise<RouteData> {
-  let fileText: string | null = null;
-
-  if (gpxPath.startsWith('http')) {
-    // URL completa
-    const res = await fetch(gpxPath);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    fileText = await res.text();
-  } else {
-    // Ruta en Storage - Optimizado para velocidad
-    let objectPath = gpxPath.replace(/^\//, '').replace(/\\/g, '/');
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-
-    const primaryBucket = 'race-tracks';
-    const primaryPath = objectPath.startsWith('tracks/') ? objectPath : `tracks/${objectPath}`;
-
-    if (supabaseUrl) {
-      const primaryUrl = `${supabaseUrl}/storage/v1/object/public/${primaryBucket}/${encodeURIComponent(primaryPath)}`;
-      try {
-        const res = await fetch(primaryUrl);
-        if (res.ok) {
-          fileText = await res.text();
-        }
-      } catch {
-        // Continuar con fallbacks
-      }
-    }
-
-    if (!fileText && supabaseUrl) {
-      const alternatives = [
-        { bucket: 'race-tracks', path: objectPath },
-        { bucket: 'race-tracks', path: objectPath.replace(/^tracks\//, '') },
-        { bucket: 'race_tracks', path: primaryPath },
-        { bucket: 'race_tracks', path: objectPath },
-      ].filter(alt => !(alt.bucket === primaryBucket && alt.path === primaryPath));
-
-      const fetchPromises = alternatives.map(alt =>
-        fetch(`${supabaseUrl}/storage/v1/object/public/${alt.bucket}/${encodeURIComponent(alt.path)}`)
-          .then(res => res.ok ? res.text() : null)
-          .catch(() => null)
-      );
-
-      const results = await Promise.all(fetchPromises);
-      fileText = results.find(result => result !== null) || null;
-    }
-
-    if (!fileText) {
-      const bucketsToTry = [primaryBucket, 'race_tracks', GPX_BUCKET].filter((b, i, arr) => arr.indexOf(b) === i);
-
-      for (const bucket of bucketsToTry) {
-        const pathsToTry = objectPath.startsWith('tracks/')
-          ? [objectPath, objectPath.replace(/^tracks\//, '')]
-          : [`tracks/${objectPath}`, objectPath];
-
-        for (const path of pathsToTry) {
-          const result = await supabase!.storage.from(bucket).download(path);
-          if (!result.error && result.data) {
-            fileText = await result.data.text();
-            break;
-          }
-        }
-        if (fileText) break;
-      }
-    }
-
-    if (!fileText) {
-      throw new Error(`No se pudo descargar el archivo GPX. Ruta: ${objectPath}`);
-    }
-  }
+  const res = await fetch(gpxUrl(gpxPath));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const fileText = await res.text();
 
   if (!fileText) {
     throw new Error('El archivo GPX está vacío');
