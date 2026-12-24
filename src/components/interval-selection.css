@@ -43,3 +43,18 @@
 .interval-card__data strong { font-size: 14px; }
 
 @media (prefers-reduced-motion: reduce) { .leaflet-route-pane { transition: none; } }
+
+/* Leyenda de cuestas */
+.route-map { position: relative; }
+.route-map .leaflet-control-attribution { font-size: 10px; }
+.slope-legend { position: absolute; z-index: 800; display: flex; justify-content: center; pointer-events: none; }
+.slope-legend__box {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 16px; padding: 4px 8px; border-radius: 6px;
+  background: rgb(255 255 255 / 0.9); font-size: 11px; line-height: 1; color: #111;
+}
+.slope-legend__scale { display: flex; border: 1px solid #111; border-radius: 3px; overflow: hidden; }
+.slope-legend__scale i { width: 12px; height: 8px; }
+/* En el móvil, a la izquierda de los créditos del mapa */
+.planner-mobile .slope-legend { justify-content: flex-start; bottom: 0 !important; }
+.planner-mobile .slope-legend__box { margin: 0 0 4px 4px; }
+@media (max-width: 359px) { .planner-mobile .slope-legend__box { margin-bottom: 22px; } }

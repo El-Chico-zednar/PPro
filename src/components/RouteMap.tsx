@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RouteData, PaceStrategy } from '../types/pace';
 import { CARTO_KEY_QUERY } from '../utils/basemap';
 import { BRAND, INK } from '../utils/brand';
 import { enableWheelZoom } from '../utils/wheelZoom';
+import { createSlopeLookup, slopePaths, SLOPE_COLORS } from '../utils/slope';
 import './interval-selection.css';
 
 interface HoverPoint {
@@ -39,6 +40,8 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
   const highlightRef = useRef<any>(null);
   const insetsRef = useRef(insets);
   insetsRef.current = insets;
+  const slopeAt = useMemo(() => createSlopeLookup(route.points), [route.points]);
+  const routePaths = useMemo(() => slopePaths(route.points, slopeAt), [route.points, slopeAt]);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const routeLayerRef = useRef<any>(null);
@@ -285,10 +288,10 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
 
     // Draw route
     const latlngs = route.points.map(p => [p.lat, p.lng] as [number, number]);
-    // El borde oscuro hace visible el amarillo sobre el mapa claro
+    // El borde oscuro hace visible el color sobre el mapa claro
     routeLayerRef.current = L.featureGroup([
-      L.polyline(latlngs, { pane: 'route', color: INK, weight: 8, interactive: false }),
-      L.polyline(latlngs, { pane: 'route', color: BRAND, weight: 4, interactive: false })
+      L.polyline(latlngs, { pane: 'route', color: INK, weight: 9, interactive: false }),
+      ...routePaths.map(({ color, lines }) => L.polyline(lines, { pane: 'route', color, weight: 5, interactive: false }))
     ]).addTo(mapRef.current);
 
     // Línea ancha e invisible: permite tocar cualquier punto del recorrido, no solo los números
@@ -367,7 +370,7 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
     fitRoute();
 
     updateIntervalMarkerVisibility();
-  }, [leafletReady, route, paceData]);
+  }, [leafletReady, route, paceData, routePaths]);
 
   // Tramo elegido: más grueso, con su número, y el resto del recorrido atenuado
   useEffect(() => {
@@ -383,18 +386,21 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
     if (!interval || !paceData || selectedInterval === null) return;
 
     const { startPoint, endPoint } = interval;
-    const latlngs = [
+    const stretch = [
       startPoint,
       ...route.points.filter((p) => p.distance > startPoint.distance && p.distance < endPoint.distance),
       endPoint,
-    ].map((p) => [p.lat, p.lng] as [number, number]);
+    ];
+    const latlngs = stretch.map((p) => [p.lat, p.lng] as [number, number]);
     // El número va al otro lado del final del tramo, para no taparlo
     const badgeAnchorY = startPoint.lat > endPoint.lat ? -14 : 42;
     const end = latlngs[latlngs.length - 1];
 
     const layer = L.featureGroup([
       L.polyline(latlngs, { pane: 'routeHighlight', color: INK, weight: 15, interactive: false }),
-      L.polyline(latlngs, { pane: 'routeHighlight', color: BRAND, weight: 9, interactive: false }),
+      ...slopePaths(stretch, slopeAt).map(({ color, lines }) =>
+        L.polyline(lines, { pane: 'routeHighlight', color, weight: 9, interactive: false })
+      ),
       L.marker(end, {
         icon: L.divIcon({
           html: `<div class="interval-badge">${selectedInterval + 1}</div>`,
@@ -408,7 +414,7 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
     ]).addTo(map);
     highlightRef.current = { layer, end, badgeAnchorY };
     revealHighlight();
-  }, [leafletReady, route, paceData, selectedInterval]);
+  }, [leafletReady, route, paceData, selectedInterval, slopeAt]);
 
   useEffect(() => {
     if (!mapRef.current) return;
@@ -487,7 +493,24 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
   }, []);
 
   return (
-    <div className="w-full h-full">
+    <div className="route-map w-full h-full">
+      {/* Una carrera toda llana sale en un solo color: no necesita leyenda */}
+      {!isLoading && routePaths.length > 1 && (
+        <div
+          className="slope-legend"
+          role="img"
+          aria-label="Color del recorrido: verde si baja, amarillo si es llano, naranja o rojo si sube"
+          style={{ left: insets.left, right: insets.right, bottom: insets.bottom }}
+        >
+          <div className="slope-legend__box">
+            Baja
+            <span className="slope-legend__scale">
+              {SLOPE_COLORS.map((color) => <i key={color} style={{ background: color }} />)}
+            </span>
+            Sube
+          </div>
+        </div>
+      )}
       {isLoading && (
         <div className="w-full h-full bg-muted flex items-center justify-center">
           <div className="text-gray-600">Cargando mapa...</div>

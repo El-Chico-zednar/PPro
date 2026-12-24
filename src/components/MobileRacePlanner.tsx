@@ -14,8 +14,8 @@ import { Save, RotateCcw, Home, ChevronDown, ChevronUp, Layers } from 'lucide-re
 import { Button } from './ui/button';
 import { Logo } from './Logo';
 
-// Hueco para la ficha del tramo y el botón de estilo
-const MAP_INSETS = { top: 64, right: 0, bottom: 0, left: 0 };
+// Hueco para la ficha del tramo y el botón de estilo, arriba, y la leyenda y los créditos, abajo
+const MAP_INSETS = { top: 64, right: 0, bottom: 24, left: 0 };
 
 interface MobileRacePlannerProps {
     currentRoute: RouteData | null;
