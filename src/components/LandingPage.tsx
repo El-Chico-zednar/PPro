@@ -20,7 +20,7 @@ export function LandingPage({ onGetStarted, onViewDemo }: LandingPageProps) {
                     </div>
 
                     <h1 className="text-4xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-foreground to-muted-foreground bg-clip-text text-transparent">
-                        PacePro Running Planner
+                        ¿Cuál es tu ritmo?
                     </h1>
 
                     <p className="text-xl md:text-2xl text-muted-foreground mb-8 max-w-3xl mx-auto">
