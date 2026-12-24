@@ -1,13 +1,15 @@
 import { Label } from './ui/label';
-import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Slider } from './ui/slider';
+import { TargetTimeField } from './TargetTimeField';
 import { IntervalType } from '../types/pace';
 import { Clock, Route, TrendingDown, TrendingUp, Mountain, Ruler } from 'lucide-react';
 
 interface ConfigurationPanelProps {
   targetTime: string;
   onTargetTimeChange: (time: string) => void;
+  /** Metros de la carrera cargada */
+  distance?: number;
   intervalType: IntervalType;
   onIntervalTypeChange: (type: IntervalType) => void;
   pacingStrategy: number;
@@ -21,6 +23,7 @@ interface ConfigurationPanelProps {
 export function ConfigurationPanel({
   targetTime,
   onTargetTimeChange,
+  distance,
   intervalType,
   onIntervalTypeChange,
   pacingStrategy,
@@ -38,14 +41,7 @@ export function ConfigurationPanel({
           <Clock className="h-4 w-4" />
           Tiempo objetivo
         </Label>
-        <Input
-          type="text"
-          value={targetTime}
-          onChange={(e) => onTargetTimeChange(e.target.value)}
-          placeholder="HH:MM:SS"
-          className="bg-white/50 border border-gray-300"
-        />
-
+        <TargetTimeField value={targetTime} onChange={onTargetTimeChange} distance={distance} />
       </div>
 
       {/* Interval Type */}

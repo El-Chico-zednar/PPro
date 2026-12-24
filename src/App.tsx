@@ -16,6 +16,7 @@ import { useViewport } from './hooks/useViewport';
 import { supabase, GPX_BUCKET } from './supabase/client';
 import { parseGPX, parseTCX } from './utils/gpxParser';
 import { calculatePaceStrategy } from './utils/paceCalculations';
+import { isSameDistance, suggestedTime } from './utils/targetTime';
 import { RouteData, PaceStrategy, IntervalType } from './types/pace';
 import { Play, Save, Share2, RotateCcw } from 'lucide-react';
 import { Button } from './components/ui/button';
@@ -66,6 +67,15 @@ export default function App() {
     climbEffort: number;
     segmentLength: number;
   } | null>(null);
+
+  // Al cambiar de carrera se propone un tiempo para su distancia; si es la misma
+  // distancia que la anterior, se respeta el que ya había elegido el corredor
+  const openRoute = (route: RouteData | null) => {
+    if (route && !(currentRoute && isSameDistance(currentRoute.totalDistance, route.totalDistance))) {
+      setTargetTime(suggestedTime(route.totalDistance));
+    }
+    setCurrentRoute(route);
+  };
 
   useEffect(() => {
     // Load saved strategies from localStorage
@@ -354,7 +364,7 @@ export default function App() {
       const isTcx = gpxPath.toLowerCase().endsWith('.tcx');
       const route = isTcx ? parseTCX(fileText, race.name) : parseGPX(fileText, race.name);
 
-      setCurrentRoute(route);
+      openRoute(route);
       setPaceData(null);
       setIsPopularRaceLoaded(true);
       setStrategyName(race.name || '');
@@ -553,7 +563,7 @@ export default function App() {
                 <div className="mb-0">
                   <FileUploader
                     onFileProcessed={(route) => {
-                      setCurrentRoute(route);
+                      openRoute(route);
                       setIsPopularRaceLoaded(false);
                     }}
                     onRemoveRoute={() => {
@@ -581,6 +591,7 @@ export default function App() {
               <ConfigurationPanel
                 targetTime={targetTime}
                 onTargetTimeChange={setTargetTime}
+                distance={currentRoute?.totalDistance}
                 intervalType={intervalType}
                 onIntervalTypeChange={setIntervalType}
                 pacingStrategy={pacingStrategy}
@@ -719,7 +730,7 @@ export default function App() {
   const mobilePlannerElement = (
     <MobileRacePlanner
       currentRoute={currentRoute}
-      setCurrentRoute={setCurrentRoute}
+      setCurrentRoute={openRoute}
       strategyName={strategyName}
       setStrategyName={setStrategyName}
       targetTime={targetTime}

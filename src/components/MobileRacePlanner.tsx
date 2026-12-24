@@ -182,6 +182,7 @@ export function MobileRacePlanner({
                             <ConfigurationPanel
                                 targetTime={targetTime}
                                 onTargetTimeChange={setTargetTime}
+                                distance={currentRoute?.totalDistance}
                                 intervalType={intervalType}
                                 onIntervalTypeChange={setIntervalType}
                                 pacingStrategy={pacingStrategy}
