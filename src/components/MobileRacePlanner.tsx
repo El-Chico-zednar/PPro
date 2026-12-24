@@ -7,6 +7,7 @@ import { RouteMap } from './RouteMap';
 import { PaceChart, PaceSummary } from './PaceChart';
 import { PaceTable } from './PaceTable';
 import { IntervalCard } from './IntervalCard';
+import { ShareButton } from './ShareButton';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { RouteData, PaceStrategy, IntervalType } from '../types/pace';
@@ -243,6 +244,14 @@ export function MobileRacePlanner({
                                         <Save className="mr-2 h-4 w-4" />
                                         {editingStrategyId ? 'Actualizar' : 'Guardar'}
                                     </Button>
+                                )}
+
+                                {paceData && currentRoute && (
+                                    <ShareButton
+                                        route={currentRoute}
+                                        paceData={paceData}
+                                        settings={{ name: strategyName, targetTime, intervalType, pacingStrategy, climbEffort, segmentLength }}
+                                    />
                                 )}
 
                                 {hasParameterChanges && (
