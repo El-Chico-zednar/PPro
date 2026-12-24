@@ -7,6 +7,7 @@ import { LatLng, PopularRace, isPastRace, shortDistance, shortLocation } from '.
 import { CARTO_KEY_QUERY } from '../utils/basemap';
 import { loadRaceRoute } from '../utils/raceRoute';
 import { Button } from './ui/button';
+import { BRAND, INK } from '../utils/brand';
 
 export interface LocatedRace extends PopularRace {
   point: LatLng;
@@ -274,8 +275,8 @@ export function RaceMap({
 
       drawRoutes = () => {
         const base = { interactive: false, lineJoin: 'round', lineCap: 'round' } as const;
-        const casings = routes.map((route) => L.polyline(route, { ...base, color: '#fff', weight: 8, opacity: 0.9 }));
-        const lines = routes.map((route) => L.polyline(route, { ...base, color: '#4f46e5', weight: 4 }));
+        const casings = routes.map((route) => L.polyline(route, { ...base, color: INK, weight: 8 }));
+        const lines = routes.map((route) => L.polyline(route, { ...base, color: BRAND, weight: 4 }));
         layers = [...casings, ...lines];
         layers.forEach((layer) => {
           layer.addTo(map);

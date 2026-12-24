@@ -336,7 +336,7 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
 
   return (
     <main className={`home${isMobile ? ' home--mobile' : ''}`}>
-      <h1 className="home-title">Pace Test: carreras y estrategias de ritmo</h1>
+      <h1 className="home-title">RaceStrat: carreras y estrategias de ritmo</h1>
       <RaceMap
         races={locatedRaces}
         hasCanaryRaces={hasCanaryRaces}
@@ -355,7 +355,7 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
 
       {isMobile ? (
         <>
-          <div className="home-logo"><Logo width={130} /></div>
+          <div className="home-logo"><Logo width={130} background="#ffffff" /></div>
           <div className="home-sheet">
             <div className="home-tabs" role="tablist">
               <button type="button" role="tab" aria-selected={mobileTab === 'races'} onClick={() => setMobileTab('races')}>
@@ -371,7 +371,7 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
       ) : (
         <>
           <div className="home-left">
-            <Logo width={leftPanelWidth - 40} />
+            <Logo width={leftPanelWidth - 40} background="#ffffff" />
             {strategiesPanel}
           </div>
           {racesPanel}

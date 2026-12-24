@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { RouteData, PaceStrategy } from '../types/pace';
 import { CARTO_KEY_QUERY } from '../utils/basemap';
+import { BRAND, INK } from '../utils/brand';
 
 interface HoverPoint {
   lat: number;
@@ -250,11 +251,11 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
 
     // Draw route
     const latlngs = route.points.map(p => [p.lat, p.lng] as [number, number]);
-    routeLayerRef.current = L.polyline(latlngs, {
-      color: '#4f46e5',
-      weight: 4,
-      opacity: 0.7
-    }).addTo(mapRef.current);
+    // El borde oscuro hace visible el amarillo sobre el mapa claro
+    routeLayerRef.current = L.featureGroup([
+      L.polyline(latlngs, { color: INK, weight: 8 }),
+      L.polyline(latlngs, { color: BRAND, weight: 4 })
+    ]).addTo(mapRef.current);
 
     // Add start marker
     const startIcon = L.divIcon({
@@ -289,7 +290,7 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
         if (index === paceData.intervals.length - 1) return; // Skip finish (already shown)
 
         const markerIcon = L.divIcon({
-          html: `<div style="background-color: white; padding: 2px 6px 2px 4px; border-radius: 4px; border: 2px solid #6366f1; font-size: 10px; font-weight: bold; color: #4f46e5;">${index + 1}</div>`,
+          html: `<div style="background-color: white; padding: 2px 6px 2px 4px; border-radius: 4px; border: 2px solid ${INK}; font-size: 10px; font-weight: bold; color: ${INK};">${index + 1}</div>`,
           className: '',
           iconSize: [30, 20],
           iconAnchor: [15, 10]
@@ -340,7 +341,7 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
 
     if (!hoverMarkerRef.current) {
       const icon = L.divIcon({
-        html: '<div style="width: 18px; height: 18px; border-radius: 50%; border: 3px solid #0f172a; background: rgba(79,70,229,0.9); box-shadow: 0 2px 8px rgba(15,23,42,0.4);"></div>',
+        html: `<div style="width: 18px; height: 18px; border-radius: 50%; border: 3px solid ${INK}; background: ${BRAND}; box-shadow: 0 2px 8px rgba(15,23,42,0.4);"></div>`,
         className: '',
         iconSize: [18, 18],
         iconAnchor: [9, 9]
@@ -389,8 +390,8 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
   return (
     <div className="w-full h-full">
       {isLoading && (
-        <div className="w-full h-full bg-indigo-50 flex items-center justify-center">
-          <div className="text-indigo-400">Cargando mapa...</div>
+        <div className="w-full h-full bg-muted flex items-center justify-center">
+          <div className="text-gray-600">Cargando mapa...</div>
         </div>
       )}
       <div

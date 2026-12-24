@@ -1,6 +1,7 @@
 import { Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart } from 'recharts';
 import { RouteData, PaceStrategy } from '../types/pace';
 import { secondsToPace, secondsToTime } from '../utils/paceCalculations';
+import { BRAND } from '../utils/brand';
 
 interface HoverPoint {
   lat: number;
@@ -98,25 +99,25 @@ export function PaceChart({ paceData, route, onHoverPoint, onHoverEnd }: PaceCha
       const ascent = data.elevationGain ?? 0;
       const descent = data.elevationLoss ?? 0;
       return (
-        <div className="bg-white p-3 border rounded-lg shadow-lg min-w-[180px]" style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace' }}>
-          <p className="text-xs text-indigo-700">
+        <div className="bg-white p-3 border rounded-lg shadow-lg min-w-[180px]" style={{ fontVariantNumeric: 'tabular-nums' }}>
+          <p className="text-xs text-gray-600">
             Distancia: {data.distance} km
           </p>
-          <p className="text-xs text-indigo-700">
+          <p className="text-xs text-gray-600">
             Altitud: {data.elevation.toFixed(0)} m
           </p>
           {hasIntervalInfo && (
-            <p className="text-sm text-indigo-900 mb-1 font-semibold">
+            <p className="text-sm text-foreground mb-1 font-semibold">
               Intervalo {data.intervalIndex}
             </p>
           )}
-          <p className="text-xs text-indigo-900">
+          <p className="text-xs text-foreground">
             Ritmo: {data.paceLabel} min/km
           </p>
-          <p className="text-xs text-green-600">
+          <p className="text-xs text-red-700">
             Ascenso: {ascent > 0 ? `+${ascent.toFixed(0)}` : `${ascent.toFixed(0)}`} m
           </p>
-          <p className="text-xs text-red-600">
+          <p className="text-xs text-green-700">
             Descenso: {descent > 0 ? `-${descent.toFixed(0)}` : `${(-descent).toFixed(0)}`} m
           </p>
         </div>
@@ -154,11 +155,11 @@ export function PaceChart({ paceData, route, onHoverPoint, onHoverEnd }: PaceCha
             onMouseLeave={handleMouseLeave}
             margin={{ top: 10, right: 0, left: -10, bottom: 0 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e0e7ff" />
+            <CartesianGrid strokeDasharray="3 3" stroke="#e4e5e8" />
             <XAxis
               dataKey="distanceNum"
-              stroke="#6366f1"
-              tick={{ fontSize: 11, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace' }}
+              stroke="#55565e"
+              tick={{ fontSize: 11 }}
               ticks={Array.from({ length: Math.floor(route.totalDistance / 1000) + 1 }, (_, i) => i)}
               tickFormatter={(value) => value.toFixed(0)}
               domain={[0, 'dataMax']}
@@ -166,8 +167,8 @@ export function PaceChart({ paceData, route, onHoverPoint, onHoverEnd }: PaceCha
             />
             <YAxis
               yAxisId="elevation"
-              stroke="#6366f1"
-              tick={{ fontSize: 12, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace' }}
+              stroke="#55565e"
+              tick={{ fontSize: 12 }}
               hide={route.isVirtual}
               width={40}
             />
@@ -175,7 +176,7 @@ export function PaceChart({ paceData, route, onHoverPoint, onHoverEnd }: PaceCha
               yAxisId="pace"
               orientation="right"
               stroke="#111827"
-              tick={{ fontSize: 11, fill: '#111827', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace' }}
+              tick={{ fontSize: 11, fill: '#111827' }}
               domain={['auto', 'auto']}
               tickFormatter={formatMinutesToPace}
               width={40}
@@ -186,9 +187,10 @@ export function PaceChart({ paceData, route, onHoverPoint, onHoverEnd }: PaceCha
                 yAxisId="elevation"
                 type="monotone"
                 dataKey="elevation"
-                fill="rgba(129,140,248,0.6)"
-                stroke="#4f46e5"
-                strokeWidth={2}
+                fill={BRAND}
+                fillOpacity={0.85}
+                stroke="#b39400"
+                strokeWidth={1.5}
                 name="Altitud"
                 animationDuration={500}
               />
@@ -209,38 +211,38 @@ export function PaceChart({ paceData, route, onHoverPoint, onHoverEnd }: PaceCha
         </ResponsiveContainer>
       </div>
 
-      {/* Summary Row */}
-      <div className="bg-white/50 border p-4 rounded-lg mt-4" style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace' }}>
-        <div className="flex flex-wrap justify-between gap-4 text-center">
+      {/* Resumen: tres columnas, o dos si no caben (móvil) */}
+      <div className="bg-white/50 border p-4 rounded-lg mt-4" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        <div className="grid gap-4 text-center" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(max(110px, 30%), 1fr))' }}>
           <div>
-            <div className="text-xs text-indigo-600 mb-1">Tiempo Total</div>
-            <div className="text-indigo-900">{secondsToTime(paceData.totalTime)}</div>
+            <div className="text-xs text-gray-600 mb-1">Tiempo Total</div>
+            <div className="text-foreground">{secondsToTime(paceData.totalTime)}</div>
           </div>
           <div>
-            <div className="text-xs text-indigo-600 mb-1">Distancia Total</div>
-            <div className="text-indigo-900">
+            <div className="text-xs text-gray-600 mb-1">Distancia Total</div>
+            <div className="text-foreground">
               {(paceData.intervals.reduce((sum, i) => sum + i.distance, 0) / 1000).toFixed(2)} km
             </div>
           </div>
           <div>
-            <div className="text-xs text-indigo-600 mb-1">Ritmo Promedio</div>
-            <div className="text-indigo-900">{secondsToPace(paceData.averagePace)} /km</div>
+            <div className="text-xs text-gray-600 mb-1">Ritmo Promedio</div>
+            <div className="text-foreground">{secondsToPace(paceData.averagePace)} /km</div>
           </div>
           <div>
-            <div className="text-xs text-green-600 mb-1">Ritmo Más Rápido</div>
+            <div className="text-xs text-green-700 mb-1">Ritmo Más Rápido</div>
             <div className="text-green-900">
               {secondsToPace(Math.min(...paceData.intervals.map(i => i.pace)))} /km
             </div>
           </div>
           <div>
-            <div className="text-xs text-orange-600 mb-1">Ritmo Más Lento</div>
-            <div className="text-orange-900">
+            <div className="text-xs text-red-700 mb-1">Ritmo Más Lento</div>
+            <div className="text-red-700">
               {secondsToPace(Math.max(...paceData.intervals.map(i => i.pace)))} /km
             </div>
           </div>
           <div>
-            <div className="text-xs text-indigo-600 mb-1">Intervalos</div>
-            <div className="text-indigo-900">{paceData.intervals.length}</div>
+            <div className="text-xs text-gray-600 mb-1">Intervalos</div>
+            <div className="text-foreground">{paceData.intervals.length}</div>
           </div>
         </div>
       </div>
