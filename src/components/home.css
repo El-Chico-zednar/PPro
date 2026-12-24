@@ -22,19 +22,11 @@
 .race-map__canvas { position: absolute; inset: 0; z-index: 0; background: #d4dadc; font: inherit; }
 /* Con zoom fraccionario, el plus-lighter de Leaflet dibuja líneas claras entre teselas */
 .race-map__canvas.leaflet-container img.leaflet-tile { mix-blend-mode: normal; }
+.race-map__canvas .leaflet-control-attribution { font-size: 10px; }
 .race-map__error {
   position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%, -50%);
   max-width: 260px; text-align: center; font-size: 14px;
 }
-.race-map__regions {
-  position: absolute; z-index: 1; bottom: 24px; display: flex; justify-content: center; gap: 4px;
-  pointer-events: none;
-}
-.race-map__regions button {
-  pointer-events: auto; height: 32px; padding: 0 14px; border-radius: 6px; font-size: 13px;
-  background: rgb(255 255 255 / 0.9); border: 1px solid var(--line); cursor: pointer;
-}
-.race-map__regions button:hover { background: #fff; border-color: var(--ink); }
 
 /* Placa inclinada: la misma pendiente (~32°) que las letras del logo */
 .race-slab {
@@ -111,7 +103,6 @@
 /* Móvil y tablet: mapa arriba, panel debajo */
 .home--mobile { display: flex; flex-direction: column; }
 .home--mobile .race-map { position: relative; inset: auto; flex: 0 0 44%; }
-.home--mobile .race-map__regions { bottom: 24px; justify-content: flex-end; padding-right: 12px; }
 .home--mobile .leaflet-bottom { bottom: 12px; } /* el panel pisa 12px del mapa */
 .home-logo { position: absolute; z-index: 1; top: 16px; left: 16px; pointer-events: none; }
 .home-sheet {

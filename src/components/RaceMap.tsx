@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import { LatLng, PopularRace, isPastRace, shortDistance, shortLocation } from '../types/race';
 import { CARTO_KEY_QUERY } from '../utils/basemap';
 import { loadRaceRoute } from '../utils/raceRoute';
+import { enableWheelZoom } from '../utils/wheelZoom';
 import { Button } from './ui/button';
 import { BRAND, INK } from '../utils/brand';
 
@@ -21,7 +22,6 @@ export interface RaceSelection {
 
 interface RaceMapProps {
   races: LocatedRace[];
-  hasCanaryRaces: boolean;
   selection: RaceSelection | null;
   hoveredId: PopularRace['id'] | null;
   onSelect: (selection: RaceSelection | null) => void;
@@ -34,12 +34,7 @@ interface RaceMapProps {
   showCard: boolean;
 }
 
-type Region = 'peninsula' | 'canarias';
-
-const REGION_BOUNDS: Record<Region, [[number, number], [number, number]]> = {
-  peninsula: [[36.0, -9.4], [43.8, 4.35]],
-  canarias: [[27.6, -18.2], [29.4, -13.4]],
-};
+const PENINSULA_BOUNDS: [[number, number], [number, number]] = [[36.0, -9.4], [43.8, 4.35]];
 
 const CLUSTER_RADIUS_PX = 36;
 // Media ficha (248px) más un respiro
@@ -54,7 +49,6 @@ const escapeHtml = (text: string) =>
 
 export function RaceMap({
   races,
-  hasCanaryRaces,
   selection,
   hoveredId,
   onSelect,
@@ -68,7 +62,8 @@ export function RaceMap({
   const leafletRef = useRef<typeof Leaflet | null>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
   const markersRef = useRef<{ marker: Leaflet.Marker; ids: PopularRace['id'][] }[]>([]);
-  const regionRef = useRef<Region | null>('peninsula');
+  // Encuadre inicial, hasta que el usuario mueva el mapa o elija una carrera
+  const autoFitRef = useRef(true);
   const [popupNode] = useState(() => document.createElement('div'));
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -78,19 +73,14 @@ export function RaceMap({
   const latest = useRef({ onSelect, insetLeft, insetRight });
   latest.current = { onSelect, insetLeft, insetRight };
 
-  const fitRegion = (region: Region, animate: boolean) => {
+  const fitPeninsula = () => {
     const map = mapRef.current;
     if (!map || map.getSize().x === 0) return;
-    regionRef.current = region;
-    const options = {
-      paddingTopLeft: [latest.current.insetLeft + 16, 56] as [number, number],
-      paddingBottomRight: [latest.current.insetRight + 16, 24] as [number, number],
-    };
-    if (animate && !prefersReducedMotion()) {
-      map.flyToBounds(REGION_BOUNDS[region], { ...options, duration: 0.9 });
-    } else {
-      map.fitBounds(REGION_BOUNDS[region], { ...options, animate: false });
-    }
+    map.fitBounds(PENINSULA_BOUNDS, {
+      paddingTopLeft: [latest.current.insetLeft + 16, 56],
+      paddingBottomRight: [latest.current.insetRight + 16, 24],
+      animate: false,
+    });
   };
 
   useEffect(() => {
@@ -106,8 +96,9 @@ export function RaceMap({
 
         const map = L.map(container, { zoomControl: false, zoomSnap: 0.25, minZoom: 4, maxZoom: 17 });
         mapRef.current = map;
+        enableWheelZoom(map);
         map.setView([40.2, -3.7], 5);
-        map.attributionControl.setPosition('bottomleft');
+        map.attributionControl.setPosition('bottomleft').setPrefix(false);
         L.tileLayer(`https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png${CARTO_KEY_QUERY}`, {
           attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
           subdomains: 'abcd',
@@ -116,7 +107,7 @@ export function RaceMap({
 
         // Si el usuario ha movido el mapa, no se lo reencuadramos al cambiar de tamaño
         const markMoved = () => {
-          regionRef.current = null;
+          autoFitRef.current = false;
         };
         map.on('dragstart', markMoved);
         ['wheel', 'dblclick'].forEach((type) => container.addEventListener(type, markMoved, { passive: true }));
@@ -125,7 +116,7 @@ export function RaceMap({
 
         observer = new ResizeObserver(() => {
           map.invalidateSize({ animate: false });
-          if (regionRef.current) fitRegion(regionRef.current, false);
+          if (autoFitRef.current) fitPeninsula();
         });
         observer.observe(container);
         setZoom(map.getZoom());
@@ -145,7 +136,7 @@ export function RaceMap({
   }, []);
 
   useEffect(() => {
-    if (ready && regionRef.current) fitRegion(regionRef.current, false);
+    if (ready && autoFitRef.current) fitPeninsula();
   }, [ready, insetLeft, insetRight]);
 
   // Pines, agrupando los que se pisarían al zoom actual
@@ -183,7 +174,7 @@ export function RaceMap({
       const activate = () => {
         const spread = map.distance(bounds.getSouthWest(), bounds.getNorthEast());
         if (isGroup && spread > SAME_PLACE_METERS) {
-          regionRef.current = null;
+          autoFitRef.current = false;
           latest.current.onSelect(null);
           map.flyToBounds(bounds, {
             paddingTopLeft: [latest.current.insetLeft + 60, 80],
@@ -271,7 +262,7 @@ export function RaceMap({
       const cardHeight = popup.getElement()?.offsetHeight ?? 0;
       const { insetLeft: left, insetRight: right } = latest.current;
       const animate = !prefersReducedMotion();
-      regionRef.current = null;
+      autoFitRef.current = false;
 
       drawRoutes = () => {
         const base = { interactive: false, lineJoin: 'round', lineCap: 'round' } as const;
@@ -331,23 +322,11 @@ export function RaceMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKey, ready, showCard]);
 
-  const goToRegion = (region: Region) => {
-    onSelect(null);
-    fitRegion(region, true);
-  };
-
   return (
     <div className="race-map">
       <div ref={containerRef} className="race-map__canvas" role="region" aria-label="Mapa de carreras" />
 
       {failed && <p className="race-map__error">No se ha podido cargar el mapa. Puedes elegir carrera en la lista.</p>}
-
-      <div className="race-map__regions" style={{ left: insetLeft, right: insetRight }}>
-        <button type="button" onClick={() => goToRegion('peninsula')}>Península</button>
-        {hasCanaryRaces && (
-          <button type="button" onClick={() => goToRegion('canarias')}>Canarias</button>
-        )}
-      </div>
 
       {createPortal(
         <div className="race-card">
