@@ -4,7 +4,7 @@ import { Card } from './components/ui/card';
 import { FileUploader } from './components/FileUploader';
 import { ConfigurationPanel } from './components/ConfigurationPanel';
 import { RouteMap } from './components/RouteMap';
-import { PaceChart } from './components/PaceChart';
+import { PaceChart, PaceSummary } from './components/PaceChart';
 import { PaceTable } from './components/PaceTable';
 import { HomePage, PopularRace } from './components/HomePage';
 import { MobileRacePlanner } from './components/MobileRacePlanner';
@@ -648,19 +648,21 @@ export default function App() {
 
         {/* Panel derecho - Resultados */}
         <div
-          className="shrink-0 h-full overflow-y-auto pointer-events-auto space-y-4 mr-6 mt-[-16px] pt-12"
+          className={`shrink-0 h-full overflow-y-auto pointer-events-auto space-y-4 mr-6 mt-[-16px] pt-12${selectedInterval !== null ? ' results--selected' : ''}`}
           style={{ width: resultsPanelWidth }}
         >
           {paceData && (
             <>
-              <Card className="p-4 bg-white/50 backdrop-blur-sm">
+              <Card className="results-chart p-4 bg-white/50 backdrop-blur-sm">
                 <PaceChart
                   paceData={paceData}
                   route={currentRoute!}
                   onHoverPoint={(point) => setHoverPoint(point)}
                   onHoverEnd={() => setHoverPoint(null)}
+                  selectedInterval={selectedInterval}
                 />
               </Card>
+              <PaceSummary paceData={paceData} />
 
               <Card className="bg-white/50 backdrop-blur-sm p-0">
                 <PaceTable

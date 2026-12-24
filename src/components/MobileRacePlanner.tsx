@@ -4,7 +4,7 @@ import { Card } from './ui/card';
 import { FileUploader } from './FileUploader';
 import { ConfigurationPanel } from './ConfigurationPanel';
 import { RouteMap } from './RouteMap';
-import { PaceChart } from './PaceChart';
+import { PaceChart, PaceSummary } from './PaceChart';
 import { PaceTable } from './PaceTable';
 import { IntervalCard } from './IntervalCard';
 import { Input } from './ui/input';
@@ -15,7 +15,7 @@ import { Button } from './ui/button';
 import { Logo } from './Logo';
 
 // Hueco para la ficha del tramo y el botón de estilo
-const MAP_INSETS = { top: 48, right: 0, bottom: 0, left: 0 };
+const MAP_INSETS = { top: 64, right: 0, bottom: 0, left: 0 };
 
 interface MobileRacePlannerProps {
     currentRoute: RouteData | null;
@@ -278,7 +278,11 @@ export function MobileRacePlanner({
                                         route={currentRoute!}
                                         onHoverPoint={() => { }}
                                         onHoverEnd={() => { }}
+                                        selectedInterval={selectedInterval}
                                     />
+                                    <div className="mt-4">
+                                        <PaceSummary paceData={paceData} />
+                                    </div>
                                 </div>
 
                                 <div>

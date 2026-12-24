@@ -1,4 +1,4 @@
-import { Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart } from 'recharts';
+import { Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceArea, ResponsiveContainer, ComposedChart } from 'recharts';
 import { RouteData, PaceStrategy } from '../types/pace';
 import { secondsToPace, secondsToTime } from '../utils/paceCalculations';
 import { BRAND } from '../utils/brand';
@@ -15,9 +15,13 @@ interface PaceChartProps {
   route: RouteData;
   onHoverPoint?: (point: HoverPoint) => void;
   onHoverEnd?: () => void;
+  /** Tramo destacado (índice en paceData.intervals): el resto de la gráfica se atenúa */
+  selectedInterval?: number | null;
 }
 
-export function PaceChart({ paceData, route, onHoverPoint, onHoverEnd }: PaceChartProps) {
+export function PaceChart({ paceData, route, onHoverPoint, onHoverEnd, selectedInterval = null }: PaceChartProps) {
+  const selected = selectedInterval === null ? undefined : paceData.intervals[selectedInterval];
+  const totalKm = route.totalDistance / 1000;
   const formatMinutesToPace = (minutes: number) => {
     const totalSeconds = Math.round(minutes * 60);
     const paceMinutes = Math.floor(totalSeconds / 60);
@@ -207,43 +211,53 @@ export function PaceChart({ paceData, route, onHoverPoint, onHoverEnd }: PaceCha
               name="Ritmo"
               animationDuration={500}
             />
+            {selected && (
+              <ReferenceArea yAxisId="pace" x1={0} x2={selected.startDistance / 1000} fill="#fff" fillOpacity={0.65} ifOverflow="hidden" />
+            )}
+            {selected && (
+              <ReferenceArea yAxisId="pace" x1={selected.endDistance / 1000} x2={totalKm} fill="#fff" fillOpacity={0.65} ifOverflow="hidden" />
+            )}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+    </div>
+  );
+}
 
-      {/* Resumen: tres columnas, o dos si no caben (móvil) */}
-      <div className="bg-white/50 border p-4 rounded-lg mt-4" style={{ fontVariantNumeric: 'tabular-nums' }}>
-        <div className="grid gap-4 text-center" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(max(110px, 30%), 1fr))' }}>
-          <div>
-            <div className="text-xs text-gray-600 mb-1">Tiempo Total</div>
-            <div className="text-foreground">{secondsToTime(paceData.totalTime)}</div>
+/** Resumen: tres columnas, o dos si no caben (móvil) */
+export function PaceSummary({ paceData }: { paceData: PaceStrategy }) {
+  return (
+    <div className="bg-white/50 backdrop-blur-sm border p-4 rounded-xl" style={{ fontVariantNumeric: 'tabular-nums' }}>
+      <div className="grid gap-4 text-center" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(max(110px, 30%), 1fr))' }}>
+        <div>
+          <div className="text-xs text-gray-600 mb-1">Tiempo Total</div>
+          <div className="text-foreground">{secondsToTime(paceData.totalTime)}</div>
+        </div>
+        <div>
+          <div className="text-xs text-gray-600 mb-1">Distancia Total</div>
+          <div className="text-foreground">
+            {(paceData.intervals.reduce((sum, i) => sum + i.distance, 0) / 1000).toFixed(2)} km
           </div>
-          <div>
-            <div className="text-xs text-gray-600 mb-1">Distancia Total</div>
-            <div className="text-foreground">
-              {(paceData.intervals.reduce((sum, i) => sum + i.distance, 0) / 1000).toFixed(2)} km
-            </div>
+        </div>
+        <div>
+          <div className="text-xs text-gray-600 mb-1">Ritmo Promedio</div>
+          <div className="text-foreground">{secondsToPace(paceData.averagePace)} /km</div>
+        </div>
+        <div>
+          <div className="text-xs text-green-700 mb-1">Ritmo Más Rápido</div>
+          <div className="text-green-900">
+            {secondsToPace(Math.min(...paceData.intervals.map(i => i.pace)))} /km
           </div>
-          <div>
-            <div className="text-xs text-gray-600 mb-1">Ritmo Promedio</div>
-            <div className="text-foreground">{secondsToPace(paceData.averagePace)} /km</div>
+        </div>
+        <div>
+          <div className="text-xs text-red-700 mb-1">Ritmo Más Lento</div>
+          <div className="text-red-700">
+            {secondsToPace(Math.max(...paceData.intervals.map(i => i.pace)))} /km
           </div>
-          <div>
-            <div className="text-xs text-green-700 mb-1">Ritmo Más Rápido</div>
-            <div className="text-green-900">
-              {secondsToPace(Math.min(...paceData.intervals.map(i => i.pace)))} /km
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-red-700 mb-1">Ritmo Más Lento</div>
-            <div className="text-red-700">
-              {secondsToPace(Math.max(...paceData.intervals.map(i => i.pace)))} /km
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-gray-600 mb-1">Tramos</div>
-            <div className="text-foreground">{paceData.intervals.length}</div>
-          </div>
+        </div>
+        <div>
+          <div className="text-xs text-gray-600 mb-1">Tramos</div>
+          <div className="text-foreground">{paceData.intervals.length}</div>
         </div>
       </div>
     </div>

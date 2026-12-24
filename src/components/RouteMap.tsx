@@ -87,19 +87,27 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
     map.fitBounds(routeLayerRef.current.getBounds(), {
       paddingTopLeft: [left + 30, top + 30],
       paddingBottomRight: [right + 30, bottom + 30],
+      animate: false, // revealHighlight mide justo después
     });
   };
 
-  // Si el tramo elegido queda fuera de la zona libre, movemos el mapa sin cambiar el zoom
+  // Si el tramo elegido o su número quedan fuera de la zona libre, movemos el mapa sin cambiar el zoom
   const revealHighlight = () => {
     const map = mapRef.current;
-    if (!map || !highlightRef.current || map.getSize().x === 0) return;
+    const highlight = highlightRef.current;
+    if (!map || !highlight || map.getSize().x === 0) return;
     const { top, right, bottom, left } = insetsRef.current;
-    map.panInside(highlightRef.current.getBounds().getCenter(), {
-      paddingTopLeft: [left + 40, top + 40],
-      paddingBottomRight: [right + 40, bottom + 40],
-      animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    });
+    const size = map.getSize();
+    const center = map.latLngToContainerPoint(highlight.layer.getBounds().getCenter());
+    const end = map.latLngToContainerPoint(highlight.end);
+    const badgeTop = end.y - highlight.badgeAnchorY;
+    const overflow = (low: number, high: number, min: number, max: number) =>
+      low < min ? low - min : Math.max(high - max, 0);
+    const dx = overflow(Math.min(center.x - 30, end.x - 28), Math.max(center.x + 30, end.x + 28), left, size.x - right);
+    const dy = overflow(Math.min(center.y - 30, badgeTop - 8), Math.max(center.y + 30, badgeTop + 36), top, size.y - bottom);
+    if (dx || dy) {
+      map.panBy([dx, dy], { animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches });
+    }
   };
 
   const updateIntervalMarkerVisibility = () => {
@@ -367,7 +375,7 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
     const map = mapRef.current;
     if (!L || !map) return;
 
-    highlightRef.current?.remove();
+    highlightRef.current?.layer.remove();
     highlightRef.current = null;
     const interval = selectedInterval === null ? undefined : paceData?.intervals[selectedInterval];
     updateIntervalMarkerVisibility(); // el número elegido se dibuja aparte
@@ -381,22 +389,24 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
       endPoint,
     ].map((p) => [p.lat, p.lng] as [number, number]);
     // El número va al otro lado del final del tramo, para no taparlo
-    const comesFromAbove = startPoint.lat > endPoint.lat;
+    const badgeAnchorY = startPoint.lat > endPoint.lat ? -14 : 42;
+    const end = latlngs[latlngs.length - 1];
 
-    highlightRef.current = L.featureGroup([
+    const layer = L.featureGroup([
       L.polyline(latlngs, { pane: 'routeHighlight', color: INK, weight: 15, interactive: false }),
       L.polyline(latlngs, { pane: 'routeHighlight', color: BRAND, weight: 9, interactive: false }),
-      L.marker(latlngs[latlngs.length - 1], {
+      L.marker(end, {
         icon: L.divIcon({
           html: `<div class="interval-badge">${selectedInterval + 1}</div>`,
           className: '',
           iconSize: [40, 28],
-          iconAnchor: [20, comesFromAbove ? -14 : 42],
+          iconAnchor: [20, badgeAnchorY],
         }),
         interactive: false,
         zIndexOffset: 1000,
       }),
     ]).addTo(map);
+    highlightRef.current = { layer, end, badgeAnchorY };
     revealHighlight();
   }, [leafletReady, route, paceData, selectedInterval]);
 
