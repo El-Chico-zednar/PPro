@@ -1,27 +1,63 @@
+import { useEffect, useRef } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { PaceStrategy, IntervalType } from '../types/pace';
 import { secondsToPace, secondsToTime } from '../utils/paceCalculations';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import './interval-selection.css';
+
+const INTERVAL_NAMES: Record<IntervalType, string> = { km: 'Km', mile: 'Milla', elevation: 'N.º' };
+
+/** Desplaza lo justo para ver la fila. scrollIntoView no respeta aquí scroll-margin: la tabla
+    está dentro de otra caja con desplazamiento horizontal */
+function revealRow(row: HTMLElement) {
+  let box = row.parentElement;
+  while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) {
+    box = box.parentElement;
+  }
+  const scroller = box ?? document.documentElement;
+  const isPage = !box || box === document.body || box === document.documentElement;
+  const top = isPage ? 0 : scroller.getBoundingClientRect().top;
+  const bottom = isPage ? window.innerHeight : top + scroller.clientHeight;
+  const rect = row.getBoundingClientRect();
+  const style = getComputedStyle(row);
+  const above = rect.top - top - parseFloat(style.scrollMarginTop);
+  const below = rect.bottom - bottom + parseFloat(style.scrollMarginBottom);
+  const delta = above < 0 ? above : Math.max(below, 0);
+  if (delta === 0) return;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  (isPage ? window : scroller).scrollBy({ top: delta, behavior: reduced ? 'auto' : 'smooth' });
+}
 
 interface PaceTableProps {
   paceData: PaceStrategy;
   intervalType: IntervalType;
-  /** Panel estrecho: letra y márgenes menores, sin la columna de distancia si es siempre igual */
+  /** Panel estrecho: letra y márgenes menores */
   compact?: boolean;
+  selectedInterval?: number | null;
+  /** Sin esto (recorrido virtual, sin mapa) las filas no se pueden elegir */
+  onSelectInterval?: (index: number | null) => void;
+  /** Desplaza la tabla hasta la fila elegida desde el mapa */
+  followSelection?: boolean;
 }
 
-export function PaceTable({ paceData, intervalType, compact = false }: PaceTableProps) {
-  const showDistance = !compact || intervalType === 'elevation';
+export function PaceTable({
+  paceData,
+  intervalType,
+  compact = false,
+  selectedInterval = null,
+  onSelectInterval,
+  followSelection = true,
+}: PaceTableProps) {
+  const selectedRowRef = useRef<HTMLTableRowElement>(null);
+  const followRef = useRef(followSelection);
+  followRef.current = followSelection;
 
-  const getIntervalLabel = (index: number): string => {
-    if (intervalType === 'km') {
-      return `${index + 1}`;
-    } else if (intervalType === 'mile') {
-      return `${index + 1}`;
-    } else {
-      return `${index + 1}`;
-    }
-  };
+  useEffect(() => {
+    if (selectedInterval !== null && followRef.current && selectedRowRef.current) revealRow(selectedRowRef.current);
+  }, [selectedInterval]);
+
+  // Por kilómetros o millas todos los tramos miden lo mismo
+  const showLength = intervalType === 'elevation';
 
   // Rojo si sube (irás más lento) y verde si baja, como en los reels
   const getElevationIcon = (gain: number, loss: number) => {
@@ -38,7 +74,6 @@ export function PaceTable({ paceData, intervalType, compact = false }: PaceTable
     return 'text-gray-600';
   };
 
-
   return (
     <div className={`space-y-4${compact ? ' pace-table--compact' : ''}`} style={{ fontVariantNumeric: 'tabular-nums' }}>
       {/* Table */}
@@ -47,30 +82,39 @@ export function PaceTable({ paceData, intervalType, compact = false }: PaceTable
           <Table>
             <TableHeader>
               <TableRow className="bg-muted">
-                <TableHead className="text-foreground text-center">Int</TableHead>
-                {showDistance && <TableHead className="text-foreground text-center">Dist</TableHead>}
-                <TableHead className="text-foreground text-center">Dt.Acum</TableHead>
+                <TableHead className="text-foreground text-center">{INTERVAL_NAMES[intervalType]}</TableHead>
+                {showLength && <TableHead className="text-foreground text-center">Largo</TableHead>}
+                <TableHead className="text-foreground text-center">Distancia</TableHead>
                 <TableHead className="text-foreground text-center">Ritmo</TableHead>
+                <TableHead className="text-foreground text-center">Parcial</TableHead>
                 <TableHead className="text-foreground text-center">Tiempo</TableHead>
-                <TableHead className="text-foreground text-center">T.Acum</TableHead>
-                <TableHead className="text-foreground text-center">Altitud</TableHead>
+                <TableHead className="text-foreground text-center">Desnivel</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {paceData.intervals.map((interval, index) => {
                 const distanceKm = interval.distance / 1000;
                 const cumulativeDistanceKm = interval.endDistance / 1000;
+                const selected = index === selectedInterval;
                 const netElevation = interval.elevationGain - interval.elevationLoss;
 
                 return (
                   <TableRow
                     key={index}
-                    className="hover:bg-muted/50 transition-colors"
+                    ref={selected ? selectedRowRef : undefined}
+                    onClick={onSelectInterval && (() => onSelectInterval(selected ? null : index))}
+                    className={`hover:bg-muted/50 transition-colors${onSelectInterval ? ' pace-row--selectable' : ''}${selected ? ' pace-row--selected' : ''}`}
                   >
                     <TableCell className="text-center text-foreground">
-                      {getIntervalLabel(index)}
+                      {onSelectInterval ? (
+                        <button type="button" className="pace-row__number" aria-pressed={selected} title="Ver en el mapa">
+                          {index + 1}
+                        </button>
+                      ) : (
+                        index + 1
+                      )}
                     </TableCell>
-                    {showDistance && (
+                    {showLength && (
                       <TableCell className="text-right text-gray-600">
                         {distanceKm.toFixed(2)} km
                       </TableCell>

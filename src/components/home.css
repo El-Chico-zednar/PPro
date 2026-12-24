@@ -28,6 +28,15 @@
   max-width: 260px; text-align: center; font-size: 14px;
 }
 
+.race-map__overview {
+  position: absolute; z-index: 1; bottom: 24px; display: flex; justify-content: center; pointer-events: none;
+}
+.race-map__overview button {
+  pointer-events: auto; height: 32px; padding: 0 14px; border-radius: 6px; font-size: 13px;
+  background: rgb(255 255 255 / 0.9); border: 1px solid var(--line); cursor: pointer;
+}
+.race-map__overview button:hover { background: #fff; border-color: var(--ink); }
+
 /* Placa inclinada: la misma pendiente (~32°) que las letras del logo */
 .race-slab {
   position: relative; display: inline-flex; align-items: center; justify-content: center;
@@ -103,6 +112,7 @@
 /* Móvil y tablet: mapa arriba, panel debajo */
 .home--mobile { display: flex; flex-direction: column; }
 .home--mobile .race-map { position: relative; inset: auto; flex: 0 0 44%; }
+.home--mobile .race-map__overview { justify-content: flex-end; padding-right: 12px; }
 .home--mobile .leaflet-bottom { bottom: 12px; } /* el panel pisa 12px del mapa */
 .home-logo { position: absolute; z-index: 1; top: 16px; left: 16px; pointer-events: none; }
 .home-sheet {

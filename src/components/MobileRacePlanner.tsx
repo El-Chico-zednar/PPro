@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from './ui/card';
 import { FileUploader } from './FileUploader';
@@ -6,12 +6,16 @@ import { ConfigurationPanel } from './ConfigurationPanel';
 import { RouteMap } from './RouteMap';
 import { PaceChart } from './PaceChart';
 import { PaceTable } from './PaceTable';
+import { IntervalCard } from './IntervalCard';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { RouteData, PaceStrategy, IntervalType } from '../types/pace';
 import { Save, RotateCcw, Home, ChevronDown, ChevronUp, Layers } from 'lucide-react';
 import { Button } from './ui/button';
 import { Logo } from './Logo';
+
+// Hueco para la ficha del tramo y el botón de estilo
+const MAP_INSETS = { top: 48, right: 0, bottom: 0, left: 0 };
 
 interface MobileRacePlannerProps {
     currentRoute: RouteData | null;
@@ -30,6 +34,8 @@ interface MobileRacePlannerProps {
     setSegmentLength: (value: number) => void;
     paceData: PaceStrategy | null;
     setPaceData: (data: PaceStrategy | null) => void;
+    selectedInterval: number | null;
+    onSelectInterval: (index: number | null) => void;
     isPopularRaceLoaded: boolean;
     setIsPopularRaceLoaded: (loaded: boolean) => void;
     editingStrategyId: number | null;
@@ -60,6 +66,8 @@ export function MobileRacePlanner({
     setSegmentLength,
     paceData,
     setPaceData,
+    selectedInterval,
+    onSelectInterval,
     isPopularRaceLoaded,
     setIsPopularRaceLoaded,
     editingStrategyId,
@@ -74,8 +82,23 @@ export function MobileRacePlanner({
     const [showResults, setShowResults] = useState(true);
     const [mapTileLayer, setMapTileLayer] = useState<string>('light');
 
+    // Al bajar a la tabla el mapa se pierde de vista: con un tramo elegido, se fija arriba
+    const mapSlotRef = useRef<HTMLDivElement>(null);
+    const [mapPassed, setMapPassed] = useState(false);
+    const hasMap = Boolean(currentRoute && !currentRoute.isVirtual);
+    useEffect(() => {
+        const slot = mapSlotRef.current;
+        if (!slot) return;
+        const observer = new IntersectionObserver(([entry]) => {
+            setMapPassed(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+        });
+        observer.observe(slot);
+        return () => observer.disconnect();
+    }, [hasMap]);
+    const mapPinned = mapPassed && selectedInterval !== null;
+
     return (
-        <div className="min-h-screen bg-background">
+        <div className="planner-mobile min-h-screen bg-background">
             {/* Header */}
             <div className="sticky top-0 z-50 bg-white border-b">
                 <div className="flex items-center justify-between p-4">
@@ -112,9 +135,9 @@ export function MobileRacePlanner({
                 {/* Route Info */}
                 {currentRoute && (
                     <Card className="p-4 gap-2">
-                        <div className="flex items-center justify-between">
+                        {currentRoute.name !== strategyName && (
                             <span className="font-medium">{currentRoute.name}</span>
-                        </div>
+                        )}
                         <div className="text-sm text-muted-foreground space-y-1">
                             <div>Distancia: {(currentRoute.totalDistance / 1000).toFixed(2)} km</div>
                             <div>Desnivel +: {currentRoute.totalElevationGain.toFixed(0)} m</div>
@@ -125,6 +148,8 @@ export function MobileRacePlanner({
                 {/* Map Section */}
                 {currentRoute && !currentRoute.isVirtual && (
                     <Card className="overflow-hidden gap-0">
+                        <div ref={mapSlotRef} className={`map-slot${mapPinned ? ' map-slot--pinned' : ''}`}>
+                        <div className="map-slot__map">
                         {/* Floating button to change map style */}
                         <button
                             onClick={() => {
@@ -133,19 +158,32 @@ export function MobileRacePlanner({
                                 const nextIndex = (currentIndex + 1) % styles.length;
                                 setMapTileLayer(styles[nextIndex]);
                             }}
-                            className="absolute top-2 right-2 bg-white hover:bg-gray-100 rounded-lg shadow-lg p-2 transition-colors z-20 mr-4 mt-2"
+                            className="map-slot__style bg-white hover:bg-gray-100 rounded-lg shadow-lg p-2 transition-colors"
                             title={`Cambiar estilo (actual: ${mapTileLayer === 'light' ? 'Claro' : mapTileLayer === 'satellite' ? 'Satélite' : 'Terreno'})`}
                         >
                             <Layers className="h-5 w-5 text-gray-700" />
                         </button>
-                        <div className="h-96 w-full relative z-10">
+                        {paceData && selectedInterval !== null && (
+                            <IntervalCard
+                                paceData={paceData}
+                                intervalType={intervalType}
+                                selected={selectedInterval}
+                                onSelect={onSelectInterval}
+                            />
+                        )}
+                        <div className="h-full w-full relative z-10">
                             <RouteMap
                                 route={currentRoute}
                                 paceData={paceData}
                                 hoverPoint={null}
                                 mapTileLayer={mapTileLayer}
+                                insets={MAP_INSETS}
+                                selectedInterval={selectedInterval}
+                                onSelectInterval={onSelectInterval}
                             />
 
+                        </div>
+                        </div>
                         </div>
                     </Card>
                 )}
@@ -247,6 +285,10 @@ export function MobileRacePlanner({
                                     <PaceTable
                                         paceData={paceData}
                                         intervalType={intervalType}
+                                        compact
+                                        selectedInterval={selectedInterval}
+                                        onSelectInterval={hasMap ? onSelectInterval : undefined}
+                                        followSelection={mapPinned}
                                     />
                                 </div>
                             </div>

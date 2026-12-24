@@ -3,7 +3,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Slider } from './ui/slider';
 import { TargetTimeField } from './TargetTimeField';
 import { IntervalType } from '../types/pace';
-import { Clock, Route, TrendingDown, TrendingUp, Mountain, Ruler } from 'lucide-react';
+import { Clock, Route, TrendingUp, Mountain, Ruler } from 'lucide-react';
 
 interface ConfigurationPanelProps {
   targetTime: string;
@@ -48,7 +48,7 @@ export function ConfigurationPanel({
       <div className="space-y-2">
         <Label className="flex items-center gap-2">
           <Route className="h-4 w-4" />
-          Tipo de intervalo
+          Dividir la carrera
         </Label>
         <Select value={intervalType} onValueChange={(value) => onIntervalTypeChange(value as IntervalType)}>
           <SelectTrigger className="bg-white/50 border border-gray-300">
@@ -57,7 +57,7 @@ export function ConfigurationPanel({
           <SelectContent>
             <SelectItem value="km">Cada kilómetro</SelectItem>
             <SelectItem value="mile">Cada milla</SelectItem>
-            <SelectItem value="elevation">Segmentos por altitud</SelectItem>
+            <SelectItem value="elevation">Por cuestas</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -67,7 +67,7 @@ export function ConfigurationPanel({
         <div className="space-y-3">
           <Label className="flex items-center gap-2">
             <Ruler className="h-4 w-4" />
-            Longitud de segmentos
+            Longitud de los tramos
           </Label>
           <div className="px-2">
             <Slider
@@ -106,20 +106,14 @@ export function ConfigurationPanel({
           />
         </div>
         <div className="flex justify-between text-xs text-muted-foreground px-1">
-          <div className="flex items-center gap-1">
-            <TrendingUp className="h-3 w-3" />
-            <span>Positive split</span>
-          </div>
+          <span>Empezar fuerte</span>
           <span className={pacingStrategy === 0 ? 'font-medium text-foreground' : 'text-foreground'}>
-            {pacingStrategy === 0 ? 'Ritmo uniforme' : pacingStrategy > 0 ? `+${pacingStrategy}%` : `${pacingStrategy}%`}
+            {pacingStrategy === 0 ? 'Uniforme' : pacingStrategy > 0 ? `+${pacingStrategy}%` : `${pacingStrategy}%`}
           </span>
-          <div className="flex items-center gap-1">
-            <TrendingDown className="h-3 w-3" />
-            <span>Negative split</span>
-          </div>
+          <span>Acabar fuerte</span>
         </div>
         <p className="text-xs text-muted-foreground">
-          Negative split: Empezar lento y terminar rápido.
+          Elige si guardas fuerzas para el final o sales más rápido.
         </p>
       </div>
 
@@ -127,7 +121,7 @@ export function ConfigurationPanel({
       <div className="space-y-3">
         <Label className="flex items-center gap-2">
           <Mountain className="h-4 w-4" />
-          Esfuerzo en ascenso
+          Esfuerzo en las subidas
         </Label>
         <div className="px-2">
           <Slider
@@ -140,11 +134,11 @@ export function ConfigurationPanel({
           />
         </div>
         <div className="flex justify-between text-xs text-muted-foreground px-1">
-          <span>Más fácil</span>
+          <span>Más suave</span>
           <span className={climbEffort === 0 ? 'font-medium text-foreground' : 'text-foreground'}>
             {climbEffort === 0 ? 'Normal' : climbEffort > 0 ? `+${climbEffort}%` : `${climbEffort}%`}
           </span>
-          <span>Más difícil</span>
+          <span>Más fuerte</span>
         </div>
         <p className="text-xs text-muted-foreground">
           Elige cuánto frenas en subidas y aprietas en bajadas.
