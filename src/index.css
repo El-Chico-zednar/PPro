@@ -70,7 +70,7 @@
 
     :root,
     :host {
-        --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+        --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
         --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
         --color-red-50: oklch(.971 .013 17.38);
         --color-red-600: oklch(.577 .245 27.325);
@@ -2840,19 +2840,33 @@ html {
     gap: 4px;
 }
 
+/* Archivo variable (peso y ancho), alfabeto latino. Licencia OFL junto al archivo */
+@font-face {
+    font-family: "Archivo";
+    src: url("./assets/fonts/archivo.woff2") format("woff2");
+    font-weight: 100 900;
+    font-stretch: 62% 125%;
+    font-display: swap;
+}
+
+/* Leaflet trae su propia letra */
+#route-map.leaflet-container {
+    font-family: inherit;
+}
+
 /* Con zoom fraccionario, el plus-lighter de Leaflet dibuja líneas claras entre teselas */
 #route-map.leaflet-container img.leaflet-tile {
     mix-blend-mode: normal;
 }
 
-/* Botón principal: el morado del recorrido y de la carrera elegida */
+/* Botón principal: el amarillo de la marca, siempre con texto oscuro */
 .btn-primary {
-    background-color: #4f46e5;
-    color: #fff;
+    background-color: #ffd400;
+    color: #111;
 }
 .btn-primary:hover {
-    background-color: #4338ca;
+    background-color: #f2c200;
 }
 .btn-primary:active {
-    background-color: #3730a3;
+    background-color: #e0b100;
 }

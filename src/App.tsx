@@ -525,7 +525,7 @@ export default function App() {
             aria-label="Ir al inicio"
             className="planner-logo planner-logo--inline self-start mb-3"
           >
-            <Logo width={150} color="#111111" />
+            <Logo width={150} color="#111111" background="#ffffff" />
           </button>
           <Card className="flex flex-col h-full bg-white/50 backdrop-blur-sm overflow-hidden">
             {/* Fixed Header Section */}
@@ -625,7 +625,7 @@ export default function App() {
             aria-label="Ir al inicio"
             className="planner-logo pointer-events-auto w-full"
           >
-            <Logo color="#111111" className="w-full" />
+            <Logo color="#111111" background="#ffffff" className="w-full" />
           </button>
         </div>
 
