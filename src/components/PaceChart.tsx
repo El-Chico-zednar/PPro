@@ -108,7 +108,7 @@ export function PaceChart({ paceData, route, onHoverPoint, onHoverEnd }: PaceCha
           </p>
           {hasIntervalInfo && (
             <p className="text-sm text-foreground mb-1 font-semibold">
-              Intervalo {data.intervalIndex}
+              Tramo {data.intervalIndex}
             </p>
           )}
           <p className="text-xs text-foreground">
@@ -241,7 +241,7 @@ export function PaceChart({ paceData, route, onHoverPoint, onHoverEnd }: PaceCha
             </div>
           </div>
           <div>
-            <div className="text-xs text-gray-600 mb-1">Intervalos</div>
+            <div className="text-xs text-gray-600 mb-1">Tramos</div>
             <div className="text-foreground">{paceData.intervals.length}</div>
           </div>
         </div>

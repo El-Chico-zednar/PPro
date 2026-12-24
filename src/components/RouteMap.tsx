@@ -3,6 +3,7 @@ import { RouteData, PaceStrategy } from '../types/pace';
 import { CARTO_KEY_QUERY } from '../utils/basemap';
 import { BRAND, INK } from '../utils/brand';
 import { enableWheelZoom } from '../utils/wheelZoom';
+import './interval-selection.css';
 
 interface HoverPoint {
   lat: number;
@@ -27,9 +28,15 @@ interface RouteMapProps {
   mapTileLayer?: string;
   /** Píxeles que tapan los paneles flotantes: la ruta se encuadra en lo que queda libre */
   insets?: MapInsets;
+  /** Tramo destacado sobre el recorrido (índice en paceData.intervals) */
+  selectedInterval?: number | null;
+  onSelectInterval?: (index: number | null) => void;
 }
 
-export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', insets = NO_INSETS }: RouteMapProps) {
+export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', insets = NO_INSETS, selectedInterval = null, onSelectInterval }: RouteMapProps) {
+  const selectionRef = useRef({ selectedInterval, onSelectInterval });
+  selectionRef.current = { selectedInterval, onSelectInterval };
+  const highlightRef = useRef<any>(null);
   const insetsRef = useRef(insets);
   insetsRef.current = insets;
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -83,6 +90,18 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
     });
   };
 
+  // Si el tramo elegido queda fuera de la zona libre, movemos el mapa sin cambiar el zoom
+  const revealHighlight = () => {
+    const map = mapRef.current;
+    if (!map || !highlightRef.current || map.getSize().x === 0) return;
+    const { top, right, bottom, left } = insetsRef.current;
+    map.panInside(highlightRef.current.getBounds().getCenter(), {
+      paddingTopLeft: [left + 40, top + 40],
+      paddingBottomRight: [right + 40, bottom + 40],
+      animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    });
+  };
+
   const updateIntervalMarkerVisibility = () => {
     if (!mapRef.current) return;
 
@@ -100,7 +119,8 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
     intervalMarkersRef.current.forEach((marker: any, index: number) => {
       const el = marker.getElement();
       if (!el) return;
-      el.style.display = index % step === 0 ? 'block' : 'none';
+      const selected = index === selectionRef.current.selectedInterval;
+      el.style.display = index % step === 0 && !selected ? 'block' : 'none';
     });
   };
 
@@ -186,6 +206,10 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
       });
       map.attributionControl.setPrefix(false);
       enableWheelZoom(map);
+      // El recorrido va en su propia capa para atenuarlo entero bajo el tramo elegido
+      map.createPane('route').style.zIndex = '400';
+      map.createPane('routeHighlight').style.zIndex = '410';
+      map.on('click', () => selectionRef.current.onSelectInterval?.(null));
 
       // Set initial view
       map.setView(
@@ -205,7 +229,7 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
         userMovedMapRef.current = true;
       };
       map.on('dragstart', markUserMoved);
-      ['wheel', 'dblclick', 'touchstart'].forEach((evt) =>
+      ['wheel', 'dblclick', 'touchmove'].forEach((evt) =>
         mapContainerRef.current?.addEventListener(evt, markUserMoved, { passive: true })
       );
     } catch (err) {
@@ -255,9 +279,28 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
     const latlngs = route.points.map(p => [p.lat, p.lng] as [number, number]);
     // El borde oscuro hace visible el amarillo sobre el mapa claro
     routeLayerRef.current = L.featureGroup([
-      L.polyline(latlngs, { color: INK, weight: 8 }),
-      L.polyline(latlngs, { color: BRAND, weight: 4 })
+      L.polyline(latlngs, { pane: 'route', color: INK, weight: 8, interactive: false }),
+      L.polyline(latlngs, { pane: 'route', color: BRAND, weight: 4, interactive: false })
     ]).addTo(mapRef.current);
+
+    // Línea ancha e invisible: permite tocar cualquier punto del recorrido, no solo los números
+    if (paceData) {
+      const hitLine = L.polyline(latlngs, { pane: 'routeHighlight', weight: 26, opacity: 0, bubblingMouseEvents: false });
+      hitLine.on('click', (event: any) => {
+        let nearest = route.points[0];
+        let best = Infinity;
+        for (const point of route.points) {
+          const distance = event.latlng.distanceTo([point.lat, point.lng]);
+          if (distance < best) {
+            best = distance;
+            nearest = point;
+          }
+        }
+        const index = paceData.intervals.findIndex((interval) => nearest.distance <= interval.endDistance);
+        selectionRef.current.onSelectInterval?.(index === -1 ? paceData.intervals.length - 1 : index);
+      });
+      routeLayerRef.current.addLayer(hitLine);
+    }
 
     // Add start marker
     const startIcon = L.divIcon({
@@ -292,7 +335,7 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
         if (index === paceData.intervals.length - 1) return; // Skip finish (already shown)
 
         const markerIcon = L.divIcon({
-          html: `<div style="background-color: white; padding: 2px 6px 2px 4px; border-radius: 4px; border: 2px solid ${INK}; font-size: 10px; font-weight: bold; color: ${INK};">${index + 1}</div>`,
+          html: `<div style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; background-color: white; border-radius: 4px; border: 2px solid ${INK}; font-size: 10px; font-weight: bold; color: ${INK};">${index + 1}</div>`,
           className: '',
           iconSize: [30, 20],
           iconAnchor: [15, 10]
@@ -301,6 +344,10 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
         const marker = L.marker([interval.endPoint.lat, interval.endPoint.lng], {
           icon: markerIcon
         }).addTo(mapRef.current);
+        marker.on('click', () => {
+          const { selectedInterval: current, onSelectInterval: select } = selectionRef.current;
+          select?.(current === index ? null : index);
+        });
 
         markersRef.current.push(marker);
         intervalMarkersRef.current.push(marker);
@@ -313,6 +360,45 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
 
     updateIntervalMarkerVisibility();
   }, [leafletReady, route, paceData]);
+
+  // Tramo elegido: más grueso, con su número, y el resto del recorrido atenuado
+  useEffect(() => {
+    const L = (window as any).L;
+    const map = mapRef.current;
+    if (!L || !map) return;
+
+    highlightRef.current?.remove();
+    highlightRef.current = null;
+    const interval = selectedInterval === null ? undefined : paceData?.intervals[selectedInterval];
+    updateIntervalMarkerVisibility(); // el número elegido se dibuja aparte
+    map.getPane('route').classList.toggle('is-dimmed', Boolean(interval));
+    if (!interval || !paceData || selectedInterval === null) return;
+
+    const { startPoint, endPoint } = interval;
+    const latlngs = [
+      startPoint,
+      ...route.points.filter((p) => p.distance > startPoint.distance && p.distance < endPoint.distance),
+      endPoint,
+    ].map((p) => [p.lat, p.lng] as [number, number]);
+    // El número va al otro lado del final del tramo, para no taparlo
+    const comesFromAbove = startPoint.lat > endPoint.lat;
+
+    highlightRef.current = L.featureGroup([
+      L.polyline(latlngs, { pane: 'routeHighlight', color: INK, weight: 15, interactive: false }),
+      L.polyline(latlngs, { pane: 'routeHighlight', color: BRAND, weight: 9, interactive: false }),
+      L.marker(latlngs[latlngs.length - 1], {
+        icon: L.divIcon({
+          html: `<div class="interval-badge">${selectedInterval + 1}</div>`,
+          className: '',
+          iconSize: [40, 28],
+          iconAnchor: [20, comesFromAbove ? -14 : 42],
+        }),
+        interactive: false,
+        zIndexOffset: 1000,
+      }),
+    ]).addTo(map);
+    revealHighlight();
+  }, [leafletReady, route, paceData, selectedInterval]);
 
   useEffect(() => {
     if (!mapRef.current) return;
@@ -368,6 +454,7 @@ export function RouteMap({ route, paceData, hoverPoint, mapTileLayer = 'light', 
       } else {
         fitRoute();
       }
+      revealHighlight();
     });
     observer.observe(container);
     return () => observer.disconnect();

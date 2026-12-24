@@ -50,6 +50,7 @@ export default function App() {
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
   const [nameError, setNameError] = useState<string>('');
   const [loadingRaceId, setLoadingRaceId] = useState<string | number | null>(null);
+  const [selectedInterval, setSelectedInterval] = useState<number | null>(null);
   const [hoverPoint, setHoverPoint] = useState<{
     lat: number;
     lng: number;
@@ -128,6 +129,11 @@ export default function App() {
       routeName: currentRoute.name
     }));
   }, [currentRoute, targetTime, intervalType, pacingStrategy, climbEffort, segmentLength]);
+  // Otro recorrido u otra división: el tramo elegido ya no es el mismo
+  useEffect(() => {
+    setSelectedInterval(null);
+  }, [currentRoute, intervalType, segmentLength]);
+
   useEffect(() => {
     setHoverPoint(null);
   }, [currentRoute, paceData]);
@@ -371,7 +377,6 @@ export default function App() {
       setEditingStrategyId(null);
       setOriginalParams(null);
       navigate(isMobile ? '/mrace-planner' : '/race-planner');
-      toast.success(`Recorrido "${race.name}" cargado`);
     } catch (error: any) {
       console.error('Error cargando GPX de Supabase', error);
       const errorMessage = error?.message || 'Error desconocido';
@@ -467,7 +472,6 @@ export default function App() {
         setIsPopularRaceLoaded(false);
 
         navigate(isMobile ? '/mrace-planner' : '/race-planner');
-        toast.success(`Estrategia "${strategy.name}" cargada`);
 
         // Guardar los parámetros originales
         setOriginalParams({
@@ -510,6 +514,8 @@ export default function App() {
             route={currentRoute}
             paceData={paceData}
             hoverPoint={hoverPoint}
+            selectedInterval={selectedInterval}
+            onSelectInterval={setSelectedInterval}
             mapTileLayer={mapTileLayer}
             insets={mapInsets}
           />
@@ -578,9 +584,9 @@ export default function App() {
 
               {currentRoute && (
                 <div className="mb-6 bg-card rounded-lg border mt-[0px] mr-[0px] ml-[0px] p-2">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm">{currentRoute.name}</span>
-                  </div>
+                  {currentRoute.name !== strategyName && (
+                    <div className="mb-2 text-sm">{currentRoute.name}</div>
+                  )}
                   <div className="text-sm text-muted-foreground space-y-1">
                     <div>Distancia: {(currentRoute.totalDistance / 1000).toFixed(2)} km</div>
                     <div>Desnivel +: {currentRoute.totalElevationGain.toFixed(0)} m</div>
@@ -661,6 +667,8 @@ export default function App() {
                   paceData={paceData}
                   intervalType={intervalType}
                   compact={resultsPanelWidth < 500}
+                  selectedInterval={selectedInterval}
+                  onSelectInterval={currentRoute?.isVirtual ? undefined : setSelectedInterval}
                 />
               </Card>
             </>
@@ -745,6 +753,8 @@ export default function App() {
       setSegmentLength={setSegmentLength}
       paceData={paceData}
       setPaceData={setPaceData}
+      selectedInterval={selectedInterval}
+      onSelectInterval={setSelectedInterval}
       isPopularRaceLoaded={isPopularRaceLoaded}
       setIsPopularRaceLoaded={setIsPopularRaceLoaded}
       editingStrategyId={editingStrategyId}

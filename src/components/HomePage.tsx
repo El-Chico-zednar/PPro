@@ -323,7 +323,7 @@ export function HomePage({ onCreateNew, onLoadStrategy, savedStrategies, onDelet
                   disabled={!onSelectRace || loadingRaceId != null}
                   onClick={() => onSelectRace?.(race)}
                 >
-                  {loadingRaceId === race.id ? 'Cargando recorrido…' : 'Cargar en el planificador'}
+                  {loadingRaceId === race.id ? 'Preparando…' : 'Prepara tu carrera'}
                 </Button>
               )}
             </li>

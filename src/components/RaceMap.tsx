@@ -34,7 +34,9 @@ interface RaceMapProps {
   showCard: boolean;
 }
 
-const PENINSULA_BOUNDS: [[number, number], [number, number]] = [[36.0, -9.4], [43.8, 4.35]];
+type Bounds = [[number, number], [number, number]];
+const PENINSULA_BOUNDS: Bounds = [[36.0, -9.4], [43.8, 4.35]];
+const SPAIN_BOUNDS: Bounds = [[27.6, -18.2], [43.8, 4.35]]; // con Canarias
 
 const CLUSTER_RADIUS_PX = 36;
 // Media ficha (248px) más un respiro
@@ -62,8 +64,10 @@ export function RaceMap({
   const leafletRef = useRef<typeof Leaflet | null>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
   const markersRef = useRef<{ marker: Leaflet.Marker; ids: PopularRace['id'][] }[]>([]);
-  // Encuadre inicial, hasta que el usuario mueva el mapa o elija una carrera
-  const autoFitRef = useRef(true);
+  // Vista general que se mantiene al cambiar de tamaño; null si el usuario ha movido
+  // el mapa o elegido una carrera
+  const overviewRef = useRef<Bounds | null>(PENINSULA_BOUNDS);
+  const [showOverviewButton, setShowOverviewButton] = useState(false);
   const [popupNode] = useState(() => document.createElement('div'));
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -73,14 +77,28 @@ export function RaceMap({
   const latest = useRef({ onSelect, insetLeft, insetRight });
   latest.current = { onSelect, insetLeft, insetRight };
 
-  const fitPeninsula = () => {
+  const leaveOverview = () => {
+    overviewRef.current = null;
+    setShowOverviewButton(true);
+  };
+
+  const fitOverview = (animate: boolean) => {
     const map = mapRef.current;
-    if (!map || map.getSize().x === 0) return;
-    map.fitBounds(PENINSULA_BOUNDS, {
-      paddingTopLeft: [latest.current.insetLeft + 16, 56],
-      paddingBottomRight: [latest.current.insetRight + 16, 24],
-      animate: false,
-    });
+    const bounds = overviewRef.current;
+    if (!map || !bounds || map.getSize().x === 0) return;
+    const options = {
+      paddingTopLeft: [latest.current.insetLeft + 16, 56] as [number, number],
+      paddingBottomRight: [latest.current.insetRight + 16, 24] as [number, number],
+    };
+    if (animate && !prefersReducedMotion()) map.flyToBounds(bounds, { ...options, duration: 0.9 });
+    else map.fitBounds(bounds, { ...options, animate: false });
+  };
+
+  const showSpain = () => {
+    onSelect(null);
+    overviewRef.current = SPAIN_BOUNDS;
+    setShowOverviewButton(false);
+    fitOverview(true);
   };
 
   useEffect(() => {
@@ -106,17 +124,14 @@ export function RaceMap({
         }).addTo(map);
 
         // Si el usuario ha movido el mapa, no se lo reencuadramos al cambiar de tamaño
-        const markMoved = () => {
-          autoFitRef.current = false;
-        };
-        map.on('dragstart', markMoved);
-        ['wheel', 'dblclick'].forEach((type) => container.addEventListener(type, markMoved, { passive: true }));
+        map.on('dragstart', leaveOverview);
+        ['wheel', 'dblclick'].forEach((type) => container.addEventListener(type, leaveOverview, { passive: true }));
         map.on('click', () => latest.current.onSelect(null));
         map.on('zoomend', () => setZoom(map.getZoom()));
 
         observer = new ResizeObserver(() => {
           map.invalidateSize({ animate: false });
-          if (autoFitRef.current) fitPeninsula();
+          fitOverview(false);
         });
         observer.observe(container);
         setZoom(map.getZoom());
@@ -136,7 +151,7 @@ export function RaceMap({
   }, []);
 
   useEffect(() => {
-    if (ready && autoFitRef.current) fitPeninsula();
+    if (ready) fitOverview(false);
   }, [ready, insetLeft, insetRight]);
 
   // Pines, agrupando los que se pisarían al zoom actual
@@ -174,7 +189,7 @@ export function RaceMap({
       const activate = () => {
         const spread = map.distance(bounds.getSouthWest(), bounds.getNorthEast());
         if (isGroup && spread > SAME_PLACE_METERS) {
-          autoFitRef.current = false;
+          leaveOverview();
           latest.current.onSelect(null);
           map.flyToBounds(bounds, {
             paddingTopLeft: [latest.current.insetLeft + 60, 80],
@@ -262,7 +277,7 @@ export function RaceMap({
       const cardHeight = popup.getElement()?.offsetHeight ?? 0;
       const { insetLeft: left, insetRight: right } = latest.current;
       const animate = !prefersReducedMotion();
-      autoFitRef.current = false;
+      leaveOverview();
 
       drawRoutes = () => {
         const base = { interactive: false, lineJoin: 'round', lineCap: 'round' } as const;
@@ -328,6 +343,12 @@ export function RaceMap({
 
       {failed && <p className="race-map__error">No se ha podido cargar el mapa. Puedes elegir carrera en la lista.</p>}
 
+      {showOverviewButton && (
+        <div className="race-map__overview" style={{ left: insetLeft, right: insetRight }}>
+          <button type="button" onClick={showSpain}>Ver toda España</button>
+        </div>
+      )}
+
       {createPortal(
         <div className="race-card">
           <button type="button" className="race-card__close" aria-label="Cerrar ficha" onClick={() => onSelect(null)}>
@@ -344,7 +365,7 @@ export function RaceMap({
                 disabled={!onLoadRace || loadingRaceId != null}
                 onClick={() => onLoadRace?.(race)}
               >
-                {loadingRaceId === race.id ? 'Cargando recorrido…' : 'Cargar en el planificador'}
+                {loadingRaceId === race.id ? 'Preparando…' : 'Prepara tu carrera'}
               </Button>
             </div>
           ))}
