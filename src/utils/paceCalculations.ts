@@ -13,6 +13,7 @@ export function timeToSeconds(timeStr: string): number {
 
 // Convert seconds to time string (HH:MM:SS or MM:SS)
 export function secondsToTime(seconds: number, includeHours: boolean = true): string {
+  seconds += 1e-6; // 4:00:00 llega como 14399,9999… y se vería 3:59:59
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = Math.floor(seconds % 60);
