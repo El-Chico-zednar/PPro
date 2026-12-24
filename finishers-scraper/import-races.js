@@ -468,6 +468,44 @@ function nameForEdition(name, eventDate) {
     return name.replace(/\b20\d{2}\b/g, (found) => (found > year ? year : found));
 }
 
+// finishers.com solo da el nombre del evento, que suele ser el de la prueba larga:
+// el 10K de la "Media Maratón de Elche 2027" se guarda como "10K de Elche 2027".
+function nameForDistance(name, category) {
+    const isHalf = /\b(media|medio|semi)[\s-]*marat[oó]n/i.test(name);
+    if (category === "Maratón" || (category === "Media Maratón" && isHalf)) return name;
+    return name
+        .replace(/^.*?(?:\b(?:media|medio|semi)[\s-]*)?marat[oó]n\s+(?:internacional\s+)?(?:(del?)\s+)?/i,
+            (_, link) => `${category} ${link || "de"} `)
+        .replace(/\s*\([^)]*\)/g, "");
+}
+
+// Kilómetros que mide el recorrido de un GPX
+function gpxLengthKm(gpx) {
+    const rad = Math.PI / 180;
+    const points = [...gpx.matchAll(/<(?:trkpt|rtept)\s([^>]*)>/g)].map(([, attrs]) => [
+        parseFloat(attrs.match(/lat=["']([^"']+)/)[1]) * rad,
+        parseFloat(attrs.match(/lon=["']([^"']+)/)[1]) * rad
+    ]);
+    let km = 0;
+    for (let i = 1; i < points.length; i++) {
+        const [latA, lonA] = points[i - 1];
+        const [latB, lonB] = points[i];
+        const h = Math.sin((latB - latA) / 2) ** 2 +
+            Math.cos(latA) * Math.cos(latB) * Math.sin((lonB - lonA) / 2) ** 2;
+        km += 2 * 6371 * Math.asin(Math.sqrt(h));
+    }
+    return km;
+}
+
+// Metros de subida de un GPX, sumados igual que en el planificador; null si no trae altitud
+function gpxClimb(gpx) {
+    const heights = [...gpx.matchAll(/<trkpt[\s\S]*?<\/trkpt>/g)]
+        .map(([point]) => parseFloat(point.match(/<ele>([^<]*)/)?.[1]))
+        .filter(Number.isFinite);
+    if (heights.length < 2) return null;
+    return Math.round(heights.slice(1).reduce((sum, h, i) => sum + Math.max(0, h - heights[i]), 0));
+}
+
 // Procesa una carrera
 async function importOneRace(browser, eventUrl, { dryRun = false } = {}) {
     const slug = getSlugFromUrl(eventUrl);
@@ -559,19 +597,33 @@ async function importOneRace(browser, eventUrl, { dryRun = false } = {}) {
             continue;
         }
 
+        // Un recorrido a medias daría ritmos falsos (el de Lanzarote solo traía la ida)
+        const gpx = gpxResult.buffer.toString("utf8");
+        const gpxKm = gpxLengthKm(gpx);
+        const { min, max } = HOMOLOGATED_DISTANCES[distance.category];
+        if (gpxKm < min * 0.9 || gpxKm > max * 1.1) {
+            console.log(`    ⚠️ El GPX mide ${gpxKm.toFixed(1)} km y no encaja con ${distance.category}, saltando guardado.`);
+            await closeAnyMapModal(page);
+            continue;
+        }
+
         const distanceSlug = `${slug}-${distance.category.toLowerCase().replace(/\\s+/g, "-").replace(/[^a-z0-9-]/g, "")}`;
         const gpxFileName = `New_tracks/${distanceSlug}.gpx`;
 
         // Ojo: el regex escapa "\\s", así que los espacios no se convierten en guiones
         // ("Media Maratón" -> "mediamaratn"). No se corrige para no cambiar los slugs
         // ya guardados (el upsert va por slug y se duplicarían las filas).
+        // En las pruebas cortas, finishers.com suele dar el desnivel de la larga (442 m en el 10K de Palma)
+        const isShort = distance.category === "5K" || distance.category === "10K";
         const row = {
-            name: baseData.name,
+            name: nameForDistance(baseData.name, distance.category),
             slug: distanceSlug,
             location: baseData.location,
             country: baseData.country,
             distance_km: distance.category,
-            elevation_gain: distanceData.elevation_gain ?? baseData.elevation_gain ?? null,
+            elevation_gain: isShort
+                ? gpxClimb(gpx)
+                : distanceData.elevation_gain ?? baseData.elevation_gain ?? null,
             event_date: baseData.event_date,
             surface: baseData.surface,
             gpx_storage_path: gpxFileName,
@@ -609,7 +661,7 @@ async function importOneRace(browser, eventUrl, { dryRun = false } = {}) {
         if (upsertError) {
             console.log(`    ❌ Error upsert ${TARGET_TABLE} (${distanceSlug}): ${upsertError.message}`);
         } else {
-            console.log(`    ✅ ${baseData.name} (${distance.category}) importada / actualizada -> ${gpx_storage_path}`);
+            console.log(`    ✅ ${row.name} (${distance.category}) importada / actualizada -> ${gpx_storage_path}`);
         }
 
         await closeAnyMapModal(page);
